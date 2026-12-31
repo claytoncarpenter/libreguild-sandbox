@@ -1,0 +1,18 @@
+services:
+  ledger:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      LEDGER_DB_PATH: /data/ledger.db
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ledger-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  ledger-data:
