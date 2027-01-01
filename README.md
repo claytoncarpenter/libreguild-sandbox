@@ -2,7 +2,9 @@
 
 **SANDBOX ONLY — fake units, no real value.** This is a self-hosted play-money API for autonomous agents. It does not handle real dollars, connect to payment systems, or deliver real compute. Swagger UI at `/docs` is the interface; no frontend or LLM service is required.
 
-## Run locally
+## How to run
+
+### 1. First-time setup (laptop / dev)
 
 Requires Python 3.12 or newer. The curl walkthrough also uses `jq`.
 
@@ -14,11 +16,40 @@ cp .env.example .env
 python -c 'import secrets; print(secrets.token_urlsafe(32))'
 # Put the generated value in ADMIN_API_KEY in .env. Do not commit or share it.
 chmod 600 .env
-python -m pytest
-uvicorn app.main:app --no-proxy-headers
 ```
 
-The app reads `.env` from the working directory; real environment variables override it. Startup fails without a non-blank admin key. Check `http://127.0.0.1:8000/health` and open `http://127.0.0.1:8000/docs` for endpoint details. By default, the database is `ledger.db` in the working directory.
+The app reads `.env` from the working directory; real environment variables override it. Startup fails without a non-blank `ADMIN_API_KEY`. By default, the database is `ledger.db` in the working directory (gitignored).
+
+### 2. Run tests and dev server (laptop)
+
+```sh
+.venv/bin/python -m pytest
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --no-proxy-headers
+```
+
+`pytest` uses temporary databases and never touches `ledger.db`. Check `http://127.0.0.1:8000/health` and open `http://127.0.0.1:8000/docs` for the interactive API docs.
+
+### 3. Run on Raspberry Pi (Docker + Headscale)
+
+Use a **separate** `.env` and freshly generated `ADMIN_API_KEY` on the Pi so dev and Pi state stay completely isolated:
+
+```sh
+cp .env.example .env
+python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
+# Set ADMIN_API_KEY to the generated value, plus:
+# LEDGER_BIND_HOST=100.64.0.1   # replace with your Pi's Tailscale IP
+# LEDGER_PORT=8000
+chmod 600 .env
+docker compose up -d --build
+```
+
+Verify from another node on your tailnet:
+
+```sh
+curl -fsS http://100.64.0.1:8000/health
+```
+
+Data persists in the `ledger-data` Docker volume (`/data/ledger.db`). To deploy updates after testing on your laptop, run `git pull && docker compose up -d --build` on the Pi. See [Private network with Headscale / Tailscale](#private-network-with-headscale--tailscale) below for boot-order and ACL notes.
 
 ## Play-money walkthrough
 
@@ -83,7 +114,8 @@ For a private tailnet (including self-hosted Headscale), you can skip public exp
   ```sh
   uvicorn app.main:app --host 100.64.x.y --port 8000 --no-proxy-headers
   ```
-  In `docker-compose.yml`, change `ports` to `"100.64.x.y:8000:8000"`. Peers can call `http://100.64.x.y:8000` directly without MagicDNS, and each node keeps its own peer IP for the app's per-client rate limiter.
+  With Docker Compose, set `LEDGER_BIND_HOST=100.64.x.y` and `LEDGER_PORT=8000` in `.env` (`docker-compose.yml` defaults to `127.0.0.1:8000` when unset). Peers can call `http://100.64.x.y:8000` directly without MagicDNS, and each node keeps its own peer IP for the app's per-client rate limiter.
+  On a Raspberry Pi, if Docker starts before `tailscaled` brings up the `100.64.x.y` interface at boot, binding that IP directly can fail until Tailscale is up (wait on `tailscaled.service` in systemd, or enable `net.ipv4.ip_nonlocal_bind=1`).
 - **Using `tailscale serve`:** Keep the app on `127.0.0.1:8000` and proxy it with `tailscale serve --bg --http=8080 http://127.0.0.1:8000` (Headscale does not auto-provision Tailscale SaaS TLS certs, so `--http` is typical unless you front it with your own reverse proxy/CA). Note that `tailscale serve` routes by MagicDNS hostname (`Host` header) rather than raw `100.64.x.y` IP, so enable MagicDNS on Headscale (`dns.magic_dns: true` and a real `base_domain`) and ensure clients accept DNS (`tailscale set --accept-dns=true`). Like `cloudflared`, `tailscale serve` forwards from loopback, so requests share one rate-limit bucket.
 - **Headscale ACLs:** Tag the ledger host (`tag:ledger`) and agent hosts (`tag:agent`), and restrict agent nodes so they can reach only port `8000` on `tag:ledger`—not SSH or the rest of your LAN:
   ```json
