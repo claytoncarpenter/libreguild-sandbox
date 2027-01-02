@@ -11,7 +11,7 @@ from starlette.responses import JSONResponse
 from app.config import DISCLAIMER, Settings
 from app.db import Database
 from app.ledger import LedgerError
-from app.routes import admin, public, transactions
+from app.routes import admin, admin_ui, identity, public, transactions
 
 logger = logging.getLogger(__name__)
 
@@ -42,11 +42,16 @@ class RequestLimits:
             return
         self.clients[host] = count + 1
 
+        max_body = (
+            settings.identity_max_body_bytes
+            if scope.get("path", "").startswith("/identity/")
+            else settings.max_body_bytes
+        )
         too_large = JSONResponse({"detail": "Request body too large"}, 413)
         for name, value in scope["headers"]:
             if name == b"content-length":
                 digits = value.lstrip(b"0") or b"0"
-                if value.isdigit() and (len(digits) > 20 or int(digits) > settings.max_body_bytes):
+                if value.isdigit() and (len(digits) > 20 or int(digits) > max_body):
                     await too_large(scope, receive, send)
                     return
         body = bytearray()
@@ -55,7 +60,7 @@ class RequestLimits:
             if message["type"] == "http.disconnect":
                 return
             chunk = message.get("body", b"")
-            if len(body) + len(chunk) > settings.max_body_bytes:
+            if len(body) + len(chunk) > max_body:
                 await too_large(scope, receive, send)
                 return
             body.extend(chunk)
@@ -74,7 +79,7 @@ class RequestLimits:
         if settings.cors_origins != self.cors_origins:
             self.cors_origins = settings.cors_origins
             self.http_app = CORSMiddleware(
-                self.app, allow_origins=list(self.cors_origins), allow_methods=["GET", "POST"],
+                self.app, allow_origins=list(self.cors_origins), allow_methods=["GET", "POST", "DELETE"],
                 allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
             ) if self.cors_origins else self.app
         await self.http_app(scope, buffered_receive, send)
@@ -97,7 +102,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(RequestLimits)
     app.include_router(public.router)
     app.include_router(admin.router)
+    app.include_router(admin_ui.router)
     app.include_router(transactions.router)
+    app.include_router(identity.router)
 
     @app.exception_handler(LedgerError)
     async def ledger_error(request: Request, exc: LedgerError):

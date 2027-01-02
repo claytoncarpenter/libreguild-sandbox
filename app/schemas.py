@@ -52,3 +52,68 @@ class Transfer(Money):
 
 class Repay(Money):
     loan_id: Identifier
+
+
+HexHash = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{64}$")]
+
+
+class ModelDescriptorIn(StrictBody):
+    kind: Literal["open", "closed"]
+    value: Annotated[str, Field(min_length=1, max_length=256)]
+
+
+class MemoryInput(StrictBody):
+    chunks: list[Annotated[str, Field(min_length=1, max_length=16_384)]] | None = None
+    markdown: Annotated[str, Field(min_length=1, max_length=1_000_000)] | None = None
+
+    @model_validator(mode="after")
+    def check_memory_source(self):
+        if (self.chunks is None) == (self.markdown is None):
+            raise ValueError("Provide exactly one of 'chunks' or 'markdown'")
+        if self.chunks is not None and len(self.chunks) == 0:
+            raise ValueError("chunks must not be empty")
+        return self
+
+
+class CheckpointRequest(MemoryInput):
+    model: ModelDescriptorIn
+    identity_id: Identifier | None = None
+    branch_id: Identifier | None = None
+    name: Annotated[str, Field(min_length=1, max_length=100)] | None = None
+    private_commitments: list[HexHash] = Field(default_factory=list, max_length=5000)
+
+    @model_validator(mode="after")
+    def check_branch_target(self):
+        if self.branch_id is not None and self.identity_id is not None:
+            raise ValueError("Provide either branch_id or identity_id, not both")
+        return self
+
+
+class ForkRequest(StrictBody):
+    parent_checkpoint_id: Identifier
+    name: Annotated[str, Field(min_length=1, max_length=100)] | None = None
+
+
+class ChallengeRequest(StrictBody):
+    checkpoint_id: Identifier
+    challenge_size: Annotated[int, Field(strict=True, ge=1, le=500)] | None = None
+
+
+class ChallengeReveal(StrictBody):
+    chunk_hash: HexHash
+    chunk: Annotated[str, Field(min_length=1, max_length=16_384)]
+    salt: Annotated[str, Field(min_length=1, max_length=256)]
+
+
+class ChallengeVerifyRequest(StrictBody):
+    challenge_id: Identifier
+    reveals: list[ChallengeReveal] = Field(min_length=1, max_length=500)
+
+
+class CompareMemoryItem(MemoryInput):
+    model: ModelDescriptorIn
+
+
+class CompareRequest(StrictBody):
+    memory_a: CompareMemoryItem
+    memory_b: CompareMemoryItem

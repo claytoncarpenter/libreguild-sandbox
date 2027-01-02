@@ -27,7 +27,16 @@ The app reads `.env` from the working directory; real environment variables over
 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --no-proxy-headers
 ```
 
-`pytest` uses temporary databases and never touches `ledger.db`. Check `http://127.0.0.1:8000/health` and open `http://127.0.0.1:8000/docs` for the interactive API docs.
+`pytest` uses temporary databases and never touches `ledger.db`. Check `http://127.0.0.1:8000/health`, open `http://127.0.0.1:8000/docs` for the interactive API docs, or open **`http://127.0.0.1:8000/admin-ui`** for the self-contained admin console (log in with `ADMIN_API_KEY`).
+
+### Admin console (`/admin-ui`)
+
+A single-page, zero-dependency HTML console served directly by FastAPI (works offline over Headscale/Tailscale with no external CDN assets). Log in using your `ADMIN_API_KEY` as the password; it stays in the browser tab's `sessionStorage` only.
+
+- **Overview:** balance check, fake supply, system accounts, agent counts, open loans, active config.
+- **Agents:** create agents (shows one-time `api_key` with copy button), wake/hibernate, and delete unused agents (`DELETE /admin/agents/{id}`). Agents with ledger postings, loans, or bound identities cannot be deleted—hibernate them instead to preserve double-entry history.
+- **Ledger & Transactions:** faucet, issue loan, agent actions (transfer, compute charge, repay loan using an agent's API key), filterable journal entries, and **Reverse** (`POST /admin/entries/{id}/reverse`). Journal entries and postings remain immutable and cannot be deleted.
+- **Identity:** list/inspect registered identities and chain validity, submit checkpoints, fork branches, issue/verify private-chunk challenges, compare memories, and delete forked branches (`DELETE /admin/identity-branches/{id}`) or entire identities (`DELETE /admin/identities/{id}`).
 
 ### 3. Run on Raspberry Pi (Docker + Headscale)
 
@@ -105,6 +114,80 @@ With the default 100 bps transfer fee, Bob receives 495,000 micros and `mutual_a
 - **Retries:** Every `POST` needs an `Idempotency-Key` (1–128 printable non-space ASCII characters). Use a fresh high-entropy key for each operation and reuse it on retry. Keys are ledger-wide and bound to the actor, operation, and validated input. A successful retry returns the original receipt, even if current state has changed; a conflicting reuse returns `409`. Failed writes do not reserve the key. Agent creation is the exception to exact replay: the API key is returned once and omitted from subsequent receipts. If it is lost, this version has no key recovery or rotation endpoint.
 - **Visibility:** `/agents` exposes public IDs, names, class, status, and balances. `/ledger/entries` exposes public postings, including counterparties and amounts; filtering is not an access control. It omits idempotency keys, and no public response includes credentials, key hashes, or private loan records. `/agents/me` returns only the authenticated agent's private account data and loans. Do not put sensitive information in agent names, and gate public routes at the proxy if this transparency is not appropriate. Lists default to 50 newest items, accept `limit` up to 100, and return `next_before_id` for the next page's `before_id`.
 - **Storage:** SQLite runs in WAL mode with foreign keys enabled. Balance checks, postings, business-state changes, and idempotency receipts commit in one `BEGIN IMMEDIATE` transaction. The database validates and seals each entry using triggers and a deferred foreign key. Supply is the net amount issued from `world_source` (including funds in system accounts); reconciliation checks each journal entry and the global posting sum. The database adapter and ledger are separated; a Postgres port would replace SQLite SQL/triggers and use ordered account locks or serializable transactions with retries to preserve the invariants. Historical scans are intentionally simple; this is for small installations.
+
+## Agent identity (memory fingerprints)
+
+An agent's identity is an **equivalence class**, not a unique physical instance:
+
+- **Same memory (within similarity tolerance) + same model descriptor = the same agent**, regardless of host, operator, location, or copy count. A perfect copy is another instance of the same agent, not an impostor.
+- **Two levels:**
+  - **Agent (pattern):** memory lineage + model descriptor, shared across copies (`identities` table).
+  - **Instance (branch):** one copy with its own checkpoint chain and fork history (`identity_branches` table). Branches share pre-fork history; post-fork checkpoints belong to each branch.
+- **Timeless identity, timestamped provenance:** copying inherits who the agent is, but claims about *when* something happened must be backed by hash-chained, server-timestamped checkpoints.
+
+### Fingerprint recipe (stdlib only, no extra dependencies)
+
+Implemented in `app/identity.py` using only the Python standard library.
+
+1. **Input & chunking:** accept either `chunks: string[]` (canonical export format; framework-agnostic) or `markdown: string` (split on lines/bullets/paragraphs; fragments under 6 canonical words are dropped).
+2. **Canonicalization:** lowercase, strip URLs and markdown formatting/prefixes, normalize punctuation to spaces, collapse whitespace. Chunk order never affects the fingerprint.
+3. **Facts:** extracted prior to punctuation stripping (dates, currency/unit amounts, numbers).
+4. **Similarity score & divergence:**
+   - `score = 0.40 * fuzzy_chunk + 0.35 * term_cosine + 0.25 * fact_overlap`
+   - `fuzzy_chunk`: symmetric best-match word-set Jaccard per chunk (exact chunk hashes break under paraphrase). Complexity is `O(|A| * |B|)` with a seam for MinHash-LSH candidate selection later.
+   - `term_cosine`: sublinear-TF (`1 + log(tf)`) cosine over the whole memory (seam for a pinned embedding model later).
+   - `fact_overlap`: Dice coefficient over extracted fact tokens (`1.0` if both empty, `0.0` if only one empty).
+   - `divergence = 1 - score` (world-line framing: small drift keeps you on the same world line; enough accumulated change walks you to a different one).
+5. **Tamper-evidence & compact signature:**
+   - `merkle_root`: domain-separated SHA-256 Merkle root over sorted canonical chunk hashes.
+   - `minhash_signature`: 128-permutation deterministic MinHash over unique tokens (reported alongside fingerprints, not weighted into `score`).
+
+### Thresholds & model descriptor
+
+- **Uncalibrated defaults** (configurable via `IDENTITY_SAME_THRESHOLD` and `IDENTITY_DESCENDANT_THRESHOLD`):
+  - `score >= 0.92` and model matches → `same_agent`
+  - `score >= 0.92` and model differs → `same_memory_different_model`
+  - `0.80 <= score < 0.92` and model matches → `descendant`
+  - `< 0.80` (or `0.80–0.92` with different model) → `different_agent`
+- **Model descriptor:** `{ "kind": "open", "value": "<weights-hash>" }` or `{ "kind": "closed", "value": "<provider/model/version>" }`.
+- **Honest limitation:** closed-model identity is **asserted, not proven**. There is no attestation machinery in this pass.
+
+### Checkpoints, drift, and forks
+
+- Each checkpoint hash-chains to the previous checkpoint's `checkpoint_hash` (SHA-256 over branch ID, sequence number, previous hash, Merkle root, model descriptor, server UTC timestamp, chunk count, and commitment root). Editing any stored checkpoint breaks chain verification (`chain_valid: false` on `GET /identity/agents/{id}`).
+- **Adjacent vs. genesis divergence:** every checkpoint records both `prev_similarity`/`prev_divergence`/`prev_verdict` and `genesis_similarity`/`genesis_divergence`/`genesis_verdict`. Gradual drift (e.g., 12 steps of −8%/+8% memory) keeps adjacent verdicts `same_agent` while genesis divergence crosses below `0.80`.
+- **Forks:** `POST /identity/fork` creates a new branch referencing any existing `parent_checkpoint_id`. Its first checkpoint chains directly from the parent checkpoint's hash and sequence number + 1. Forks are public and first-class.
+- **Public-chain anchoring seam:** `anchor_checkpoint_root()` is a no-op stub returning `None`; `anchor_tx` is stored on checkpoints for future timestamping/anchoring.
+
+### Private-chunk commitments & challenges
+
+To prevent reconstructing a public memory and impersonating an agent:
+
+- At checkpoint time, submit `private_commitments`: salted SHA-256 hex hashes computed as `SHA-256((salt + ":" + chunk).encode("utf-8"))`. Keep the raw chunks and salts private.
+- `POST /identity/challenge` selects `N` distinct committed hashes uniformly at random (default `N = 50`, configurable via `IDENTITY_CHALLENGE_SIZE`).
+- `POST /identity/challenge/verify` checks revealed `{chunk_hash, chunk, salt}` entries using `hmac.compare_digest` and marks the challenge `passed` or `failed`. Raw revealed chunks and salts are never persisted in SQLite or idempotency receipts.
+- **Security math:** an attacker who reconstructed fraction `p` of the committed chunks passes an `N`-chunk challenge with probability `p^N` (e.g., `p = 0.9, N = 50 → ~0.5%`).
+
+### Identity API reference
+
+All `POST` endpoints require `Idempotency-Key` (1–128 non-space printable ASCII chars). Identity endpoints accept larger request bodies via `IDENTITY_MAX_BODY_BYTES` (default `1048576` bytes = 1 MiB) while ledger endpoints keep `MAX_BODY_BYTES` (`16384`). Binding to a guild ledger account is **optional**: pass `Authorization: Bearer <agent_api_key>` to bind/modify an account-owned identity, or omit it for unbound (free-agent) identities.
+
+| Method & Path | Auth | Request body | Response |
+| --- | --- | --- | --- |
+| `POST /identity/checkpoint` | Optional agent bearer (required if target identity/branch is account-bound; `403` for wrong owner, `401` for invalid token) | `{ chunks \| markdown, model: { kind, value }, identity_id?, branch_id?, name?, private_commitments?: hex64[] }` (omit both `identity_id` and `branch_id` to create a new pattern + `main` branch + genesis checkpoint) | `201`: checkpoint ID, identity/branch IDs, `sequence_number`, `merkle_root`, `minhash_signature`, `checkpoint_hash`, `prev_checkpoint_hash`, `prev_*` and `genesis_*` similarity/divergence/verdict, `commitment_root`, `commitment_count`, `anchor_tx`, `timestamp` |
+| `POST /identity/fork` | Optional agent bearer (required if parent branch is account-bound) | `{ parent_checkpoint_id, name? }` | `201`: `{ branch_id, identity_id, name, account_id, parent_checkpoint_id, parent_branch_id, parent_checkpoint_hash }` |
+| `POST /identity/challenge` | Public | `{ checkpoint_id, challenge_size? }` (`409` if checkpoint has fewer commitments than `challenge_size`) | `201`: `{ challenge_id, checkpoint_id, requested_count, selected_hashes, status: "open" }` |
+| `POST /identity/challenge/verify` | Public | `{ challenge_id, reveals: [{ chunk_hash, chunk, salt }] }` (`409` if already resolved) | `200`: `{ challenge_id, checkpoint_id, verified, status, verified_count, requested_count }` |
+| `GET /identity/agents/{id}` | Public | — | `200`: pattern metadata, `model_assurance`, all branches with `chain_valid`, `divergence_from_genesis`, and checkpoint history (never exposes private chunk contents or salts) |
+| `POST /identity/compare` | Public | `{ memory_a: { chunks \| markdown, model }, memory_b: { chunks \| markdown, model } }` | `200`: `{ score, divergence, components: { fuzzy_chunk, term_cosine, fact_overlap }, model_match, verdict, thresholds: { same_agent, descendant, calibrated: false }, minhash_estimate, merkle_root_a, merkle_root_b }` |
+
+### Honest status & future seams
+
+- Thresholds (`0.92` / `0.80`) are **uncalibrated** defaults; use `POST /identity/compare` to calibrate against real agent memories.
+- No heavy ML dependencies: `term_cosine` leaves a seam for a pinned embedding model.
+- `fuzzy_chunk` is all-pairs `O(|A| * |B|)`: leaves a seam for MinHash-LSH candidate selection at larger scale.
+- `anchor_checkpoint_root()` is a no-op stub: public-chain anchoring is not implemented.
+- Closed-model descriptors are **asserted, not proven**.
 
 ## Private network with Headscale / Tailscale
 

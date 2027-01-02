@@ -91,6 +91,76 @@ CREATE TABLE IF NOT EXISTS requests (
     fingerprint TEXT NOT NULL,
     response_json TEXT NOT NULL
 );
+
+-- Agent identity & provenance tables (additive; optional FK to accounts).
+CREATE TABLE IF NOT EXISTS identities (
+    id INTEGER PRIMARY KEY,
+    name TEXT,
+    account_id INTEGER REFERENCES accounts(id),
+    model_kind TEXT NOT NULL CHECK (model_kind IN ('open', 'closed')),
+    model_value TEXT NOT NULL,
+    genesis_checkpoint_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS identity_account ON identities(account_id);
+
+CREATE TABLE IF NOT EXISTS identity_branches (
+    id INTEGER PRIMARY KEY,
+    identity_id INTEGER NOT NULL REFERENCES identities(id),
+    name TEXT,
+    account_id INTEGER REFERENCES accounts(id),
+    parent_checkpoint_id INTEGER,
+    head_checkpoint_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS branch_identity ON identity_branches(identity_id);
+
+CREATE TABLE IF NOT EXISTS identity_checkpoints (
+    id INTEGER PRIMARY KEY,
+    identity_id INTEGER NOT NULL REFERENCES identities(id),
+    branch_id INTEGER NOT NULL REFERENCES identity_branches(id),
+    sequence_number INTEGER NOT NULL CHECK (sequence_number >= 0),
+    prev_checkpoint_hash TEXT,
+    checkpoint_hash TEXT NOT NULL UNIQUE,
+    merkle_root TEXT NOT NULL,
+    chunk_count INTEGER NOT NULL CHECK (chunk_count >= 1),
+    minhash_json TEXT NOT NULL,
+    canonical_chunks_json TEXT NOT NULL,
+    model_kind TEXT NOT NULL CHECK (model_kind IN ('open', 'closed')),
+    model_value TEXT NOT NULL,
+    prev_similarity REAL,
+    prev_divergence REAL,
+    prev_verdict TEXT,
+    genesis_similarity REAL NOT NULL,
+    genesis_divergence REAL NOT NULL,
+    genesis_verdict TEXT NOT NULL,
+    commitment_root TEXT,
+    commitment_count INTEGER NOT NULL DEFAULT 0 CHECK (commitment_count >= 0),
+    anchor_tx TEXT,
+    timestamp TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (branch_id, sequence_number)
+);
+CREATE INDEX IF NOT EXISTS checkpoint_branch ON identity_checkpoints(branch_id, sequence_number);
+
+CREATE TABLE IF NOT EXISTS identity_commitments (
+    id INTEGER PRIMARY KEY,
+    checkpoint_id INTEGER NOT NULL REFERENCES identity_checkpoints(id),
+    chunk_hash TEXT NOT NULL,
+    UNIQUE (checkpoint_id, chunk_hash)
+);
+CREATE INDEX IF NOT EXISTS commitment_checkpoint ON identity_commitments(checkpoint_id);
+
+CREATE TABLE IF NOT EXISTS identity_challenges (
+    id INTEGER PRIMARY KEY,
+    checkpoint_id INTEGER NOT NULL REFERENCES identity_checkpoints(id),
+    requested_count INTEGER NOT NULL CHECK (requested_count >= 1),
+    selected_hashes_json TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('open', 'passed', 'failed')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TEXT
+);
+CREATE INDEX IF NOT EXISTS challenge_checkpoint ON identity_challenges(checkpoint_id);
 """
 
 
