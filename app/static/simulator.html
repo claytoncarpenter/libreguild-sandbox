@@ -397,10 +397,10 @@
                 </div>
                 <div class="field" style="flex:1;margin-bottom:4px;">
                   <label for="langsmith-endpoint">Endpoint</label>
-                  <input id="langsmith-endpoint" type="url" value="https://api.smith.langchain.com" />
+                  <input id="langsmith-endpoint" type="url" value="https://aws.api.smith.langchain.com" />
                 </div>
               </div>
-              <div class="hint">Sends nested traces: simulation → agent → LLM call / ledger action. Errors never abort the run.</div>
+              <div class="hint">AWS: <code>https://aws.api.smith.langchain.com</code> · US: <code>https://api.smith.langchain.com</code> · EU: <code>https://eu.api.smith.langchain.com</code>. Errors never abort the run.</div>
             </div>
           </details>
 
@@ -427,6 +427,7 @@
     </div>
 
     <div id="results" class="hidden">
+      <div id="langsmith-error-box" class="notice hidden" style="border-left-color:var(--accent);color:var(--danger);"></div>
       <div class="grid-stats" id="result-stats"></div>
 
       <section class="card">
@@ -531,6 +532,14 @@
 
     function renderResults(data) {
       $("results").classList.remove("hidden");
+      const lsErrBox = $("langsmith-error-box");
+      if (data.langsmith?.enabled && data.langsmith.error_count > 0) {
+        lsErrBox.classList.remove("hidden");
+        lsErrBox.textContent = `LangSmith tracing had ${data.langsmith.error_count} error(s) sending to ${data.langsmith.endpoint} (project "${data.langsmith.project}"): ${data.langsmith.errors.join(" | ")}`;
+      } else {
+        lsErrBox.classList.add("hidden");
+        lsErrBox.textContent = "";
+      }
       const stats = $("result-stats");
       stats.innerHTML = "";
       const cards = [
@@ -629,7 +638,13 @@
 
       const btn = $("run-btn");
       btn.disabled = true;
-      btn.textContent = provider === "scripted" ? "Running dry-run..." : `Running with ${provider}...`;
+      const started = Date.now();
+      const baseLabel = provider === "scripted" ? "Running dry-run..." : `Running with ${provider}...`;
+      btn.textContent = baseLabel;
+      const timer = setInterval(() => {
+        const secs = Math.floor((Date.now() - started) / 1000);
+        btn.textContent = `${baseLabel} (${secs}s)`;
+      }, 1000);
       try {
         const res = await fetch("/admin/simulator/run", {
           method: "POST",
@@ -645,6 +660,7 @@
       } catch (err) {
         $("sim-error").textContent = err.message;
       } finally {
+        clearInterval(timer);
         btn.disabled = false;
         btn.textContent = "Run Simulation →";
       }

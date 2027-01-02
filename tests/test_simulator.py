@@ -110,11 +110,15 @@ def test_mocked_ollama_and_bad_json_fallback(sandbox, monkeypatch):
         def __exit__(self, *args):
             return False
 
-    def fake_urlopen(req, timeout=30):
+    def fake_urlopen(req, timeout=45):
+        payload = json.loads(req.data.decode("utf-8"))
+        assert payload["think"] is False
+        assert payload["format"] == "json"
+        assert payload["stream"] is False
         calls.append(req.full_url)
         if len(calls) == 1:
-            return FakeResp({"choices": [{"message": {"content": '{"action":"compute","amount_micros":100000,"note":"test"}'}}]})
-        return FakeResp({"choices": [{"message": {"content": "not json at all"}}]})
+            return FakeResp({"message": {"content": '{"action":"compute","amount_micros":100000,"note":"test"}'}})
+        return FakeResp({"message": {"content": "not json at all"}})
 
     monkeypatch.setattr(simulator.urllib.request, "urlopen", fake_urlopen)
     resp = client.post(
@@ -132,7 +136,7 @@ def test_mocked_ollama_and_bad_json_fallback(sandbox, monkeypatch):
     )
     assert resp.status_code == 200, resp.text
     data = resp.json()
-    assert all(url == "http://100.64.0.2:11434/v1/chat/completions" for url in calls)
+    assert all(url == "http://100.64.0.2:11434/api/chat" for url in calls)
     assert data["model"]["kind"] == "open"
     assert data["model"]["value"] == "ollama/llama3.2"
     assert data["llm_calls"] == 2
@@ -249,6 +253,7 @@ def test_langsmith_traces_per_agent_hierarchy_and_secret_safety(sandbox, monkeyp
     assert all(a["parent_run_id"] == root["id"] and a["trace_id"] == trace_id for a in agent_runs)
     assert all(t["parent_run_id"] in agent_ids and t["trace_id"] == trace_id for t in tool_runs)
     assert all(a["dotted_order"].startswith(root["dotted_order"] + ".") for a in agent_runs)
+    assert all("trace_id" in p and "dotted_order" in p for p in patches)
     assert {a["trace_run_id"] for a in data["agents"]} == agent_ids
 
     with db.transaction() as conn:
@@ -261,7 +266,9 @@ def test_langsmith_errors_never_abort_simulation(sandbox, monkeypatch):
     client, admin, _ = sandbox
 
     def broken_urlopen(req, timeout=5):
-        raise OSError("langsmith offline")
+        raise simulator.urllib.error.HTTPError(
+            req.full_url, 401, "Unauthorized", {}, io.BytesIO(b'{"detail":"Invalid token"}')
+        )
 
     monkeypatch.setattr("app.langsmith.urllib.request.urlopen", broken_urlopen)
     resp = client.post(
@@ -279,3 +286,4 @@ def test_langsmith_errors_never_abort_simulation(sandbox, monkeypatch):
     assert data["is_balanced"] is True
     assert data["langsmith"]["enabled"] is True
     assert data["langsmith"]["error_count"] > 0
+    assert any("HTTP 401" in err and "Invalid token" in err for err in data["langsmith"]["errors"])

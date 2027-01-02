@@ -42,6 +42,7 @@ _PERSONAS = [
 
 _ACTION_SYSTEM_PROMPT = (
     "You are an autonomous AI agent inside Libre Guild Sandbox (play-money only, zero real value). "
+    "Participate actively in the guild economy with your peers. "
     "Respond with a single JSON object and NO markdown fences or extra text. Allowed actions:\n"
     '1. {"action":"transfer","to_agent_id":<int>,"amount_micros":<int>,"note":"<short>"}\n'
     '2. {"action":"compute","amount_micros":<int>,"note":"<short>"}\n'
@@ -49,7 +50,9 @@ _ACTION_SYSTEM_PROMPT = (
     '4. {"action":"checkpoint","memory_note":"<at least 8 words describing a new memory>","note":"<short>"}\n'
     '5. {"action":"fork","branch_name":"<short>","note":"<short>"}\n'
     '6. {"action":"hold","note":"<short>"}\n'
-    "Rules: 1 fake USD = 1000000 micros. Never spend more than your balance."
+    "Rules: 1 fake USD = 1000000 micros. Never spend more than your balance. "
+    "Prefer transferring fake dollars to peers (e.g. 100000 to 500000 micros), buying compute, "
+    "repaying loans, or logging checkpoints/forks. Use 'hold' only if you cannot act."
 )
 
 
@@ -113,6 +116,8 @@ def fetch_ollama_models(base_url: str, timeout: float = 5.0) -> list[dict[str, A
 
 def _extract_json_object(text: str) -> dict[str, Any] | None:
     cleaned = text.strip()
+    if "<think>" in cleaned and "</think>" in cleaned:
+        cleaned = cleaned.split("</think>", 1)[1].strip()
     if cleaned.startswith("```"):
         lines = [ln for ln in cleaned.splitlines() if not ln.strip().startswith("```")]
         cleaned = "\n".join(lines).strip()
@@ -138,26 +143,40 @@ def _call_chat_completion(
     model: str,
     user_prompt: str,
     api_key: str | None = None,
-    timeout: float = 30.0,
+    ollama_native: bool = False,
+    timeout: float = 45.0,
 ) -> dict[str, Any]:
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
-    payload = json.dumps(
-        {
+    messages = [
+        {"role": "system", "content": _ACTION_SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ]
+    if ollama_native:
+        body: dict[str, Any] = {
             "model": model,
-            "messages": [
-                {"role": "system", "content": _ACTION_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            "temperature": 0.4,
-            "max_tokens": 220,
+            "messages": messages,
+            "stream": False,
+            "think": False,
+            "format": "json",
+            "options": {"temperature": 0.4, "num_predict": 220},
         }
-    ).encode("utf-8")
+    else:
+        body = {
+            "model": model,
+            "messages": messages,
+            "temperature": 0.4,
+            "max_tokens": 400,
+        }
+    payload = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = json.loads(resp.read().decode("utf-8"))
-    content = raw["choices"][0]["message"]["content"]
+    if ollama_native:
+        content = raw["message"]["content"]
+    else:
+        content = raw["choices"][0]["message"]["content"]
     parsed = _extract_json_object(content)
     if parsed is None:
         return {"action": "hold", "note": f"unparseable model output: {content[:80]}"}
@@ -369,7 +388,7 @@ def run_simulation(
     )
 
     if provider == "ollama":
-        chat_url = f"{validate_ollama_url(ollama_base_url)}/v1/chat/completions"
+        chat_url = f"{validate_ollama_url(ollama_base_url)}/api/chat"
         model_desc = identity.ModelDescriptor("open", f"ollama/{model_name}")
     elif provider == "openrouter":
         if not (openrouter_api_key and openrouter_api_key.strip()):
@@ -549,14 +568,20 @@ def run_simulation(
             if provider == "scripted":
                 decision = _scripted_decision(agent_state, peers, round_num, rng)
             else:
+                suggested = max(50_000, min(agent_state["balance_micros"] // 5, 500_000))
+                hint = (
+                    "Prefer a 'transfer' to one of the peers listed above."
+                    if round_num % 2 == 1 and peers and agent_state["balance_micros"] >= 50_000
+                    else "Pick a 'compute', 'repay', 'checkpoint', 'fork', or 'transfer' action."
+                )
                 prompt = (
                     f"Agent: {agent_state['name']} (id={agent_state['id']}, role={agent_state['role']}: {agent_state['duty']})\n"
                     f"Round: {round_num} of {rounds}\n"
-                    f"Balance: {agent_state['balance_micros']} micros\n"
+                    f"Balance: {agent_state['balance_micros']} micros (suggested amount: {suggested})\n"
                     f"Open loans: {json.dumps(agent_state['open_loans'])}\n"
                     f"Peers: {json.dumps(peers)}\n"
                     f"Memory chunks stored: {len(agent_state['chunks'])}\n"
-                    "Choose exactly one next action as JSON."
+                    f"{hint} Choose exactly one next action as JSON."
                 )
                 llm_span = tracer.create_run(
                     name=f"{provider}:{model_name}",
@@ -578,6 +603,7 @@ def run_simulation(
                         model=model_name,
                         user_prompt=prompt,
                         api_key=openrouter_api_key.strip() if provider == "openrouter" and openrouter_api_key else None,
+                        ollama_native=(provider == "ollama"),
                     )
                     tracer.end_run(llm_span, outputs={"decision": decision})
                 except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError, OSError) as exc:

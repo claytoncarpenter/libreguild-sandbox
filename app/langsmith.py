@@ -69,9 +69,18 @@ class LangSmithTracer:
                 resp.read()
             self.runs_sent += 1
             return True
+        except urllib.error.HTTPError as exc:
+            body = ""
+            try:
+                body = exc.read().decode("utf-8", errors="replace").strip()[:200]
+            except OSError:
+                pass
+            if len(self.errors) < 5:
+                self.errors.append(f"HTTP {exc.code}: {body or exc.reason}")
+            return False
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             if len(self.errors) < 5:
-                self.errors.append(f"{type(exc).__name__}: {str(exc)[:100]}")
+                self.errors.append(f"{type(exc).__name__}: {str(exc)[:140]}")
             return False
 
     def create_run(
@@ -118,7 +127,11 @@ class LangSmithTracer:
     ) -> None:
         if not self.enabled:
             return
-        payload: dict[str, Any] = {"end_time": _iso(_utc_now())}
+        payload: dict[str, Any] = {
+            "end_time": _iso(_utc_now()),
+            "trace_id": handle["trace_id"],
+            "dotted_order": handle["dotted_order"],
+        }
         if outputs is not None:
             payload["outputs"] = outputs
         if error:
