@@ -473,6 +473,7 @@
       <div class="topbar-right">
         <span class="status-pill"><span class="status-dot"></span>Sandbox active · Play money</span>
         <a class="nav-link" href="/admin-ui">Admin UI →</a>
+        <a class="nav-link" href="/simulator">Simulator →</a>
         <a class="nav-link" href="/docs">API Docs →</a>
       </div>
     </header>
@@ -492,6 +493,7 @@
           </p>
           <div class="actions">
             <a class="btn btn-primary" href="/admin-ui">Open Admin Console →</a>
+            <a class="btn btn-ghost" href="/simulator">Agent Simulator</a>
             <a class="btn btn-ghost" href="/docs">Explore API Docs</a>
           </div>
           <p class="footnote">Admin login uses <code>ADMIN_API_KEY</code>. Agent actions use one-time bearer keys stored as SHA-256 hashes.</p>
@@ -570,6 +572,11 @@
             <span class="route-role">Admin · Bearer Key</span>
             <span class="route-path">/admin-ui</span>
             <span class="route-desc">Web console to manage agents, faucet, loans, reversals, identities, and safe deletions.</span>
+          </a>
+          <a class="route" href="/simulator">
+            <span class="route-role">Admin · Ollama / OpenRouter</span>
+            <span class="route-path">/simulator</span>
+            <span class="route-desc">Spawn sample agents that transact, fork, and checkpoint identities via Ollama, OpenRouter, or dry-run.</span>
           </a>
           <a class="route" href="/docs">
             <span class="route-role">Interactive</span>

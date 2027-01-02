@@ -117,3 +117,17 @@ class CompareMemoryItem(MemoryInput):
 class CompareRequest(StrictBody):
     memory_a: CompareMemoryItem
     memory_b: CompareMemoryItem
+
+
+class SimulateRequest(StrictBody):
+    provider: Literal["ollama", "openrouter", "scripted"] = "ollama"
+    model: Annotated[str, Field(min_length=1, max_length=160)] = "llama3.2"
+    agent_count: Annotated[int, Field(strict=True, ge=2, le=10)] = 3
+    rounds: Annotated[int, Field(strict=True, ge=1, le=5)] = 2
+    starting_balance_micros: Annotated[int, Field(strict=True, ge=100_000, le=100_000_000)] = 5_000_000
+    issue_loans: bool = True
+    ollama_base_url: Annotated[str, Field(min_length=7, max_length=200)] = "http://100.64.0.2:11434"
+    openrouter_api_key: Annotated[str, Field(min_length=1, max_length=300)] | None = None
+    langsmith_api_key: Annotated[str, Field(min_length=1, max_length=300)] | None = None
+    langsmith_project: Annotated[str, Field(min_length=1, max_length=120)] = "libreguild-sandbox"
+    langsmith_endpoint: Annotated[str, Field(min_length=8, max_length=200)] = "https://api.smith.langchain.com"

@@ -27,3 +27,8 @@ def index_page():
 @router.get("/admin-ui", response_class=HTMLResponse, include_in_schema=False)
 def admin_ui():
     return HTMLResponse(content=(_STATIC_DIR / "admin.html").read_text(encoding="utf-8"), headers=_SECURITY_HEADERS)
+
+
+@router.get("/simulator", response_class=HTMLResponse, include_in_schema=False)
+def simulator_ui():
+    return HTMLResponse(content=(_STATIC_DIR / "simulator.html").read_text(encoding="utf-8"), headers=_SECURITY_HEADERS)

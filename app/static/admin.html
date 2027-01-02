@@ -3,172 +3,273 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090a0a">
 <title>Libre Guild Sandbox — Admin Console</title>
 <style>
   :root {
-    color-scheme: light dark;
-    --bg: #f6f7f9;
-    --card: #ffffff;
-    --text: #16181d;
-    --muted: #5f6672;
-    --border: #dfe3e8;
-    --accent: #2563eb;
-    --accent-hover: #1d4ed8;
-    --danger: #dc2626;
-    --danger-bg: #fee2e2;
-    --ok: #15803d;
-    --ok-bg: #dcfce7;
-    --warn: #b45309;
-    --warn-bg: #fef3c7;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0f1115;
-      --card: #171a21;
-      --text: #eceef2;
-      --muted: #9aa3b2;
-      --border: #2a2f3a;
-      --accent: #3b82f6;
-      --accent-hover: #60a5fa;
-      --danger: #f87171;
-      --danger-bg: #3f1515;
-      --ok: #4ade80;
-      --ok-bg: #0f301e;
-      --warn: #fbbf24;
-      --warn-bg: #362506;
-    }
+    color-scheme: dark;
+    --bg: #090a0a;
+    --card: #0f1111;
+    --card-raised: #141717;
+    --text: #dcdcd6;
+    --muted: #7c807b;
+    --dim: #4c504c;
+    --border: rgba(220, 220, 214, 0.11);
+    --border-strong: rgba(220, 220, 214, 0.22);
+    --accent: #a63429;
+    --accent-soft: rgba(166, 52, 41, 0.14);
+    --accent-hover: #c04034;
+    --danger: #d46559;
+    --danger-bg: rgba(166, 52, 41, 0.18);
+    --ok: #8e9e8c;
+    --ok-bg: rgba(142, 158, 140, 0.14);
+    --warn: #d4a66a;
+    --warn-bg: rgba(166, 52, 41, 0.14);
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
+  html { background: var(--bg); }
   body {
     margin: 0;
-    font-family: var(--sans);
+    font-family: var(--mono);
+    font-size: 13px;
     background: var(--bg);
     color: var(--text);
-    line-height: 1.45;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
+  body::before {
+    background-image:
+      linear-gradient(rgba(220, 220, 214, 0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(220, 220, 214, 0.02) 1px, transparent 1px);
+    background-size: 64px 64px;
+    content: "";
+    inset: 0;
+    pointer-events: none;
+    position: fixed;
+    z-index: -2;
+  }
+  body::after {
+    background: radial-gradient(circle at 50% 0%, rgba(166, 52, 41, 0.055), transparent 58%);
+    content: "";
+    inset: 0;
+    pointer-events: none;
+    position: fixed;
+    z-index: -1;
+  }
+  ::selection { background: var(--text); color: var(--bg); }
   .hidden { display: none !important; }
   .banner {
-    background: var(--warn-bg);
-    color: var(--warn);
+    background: var(--accent-soft);
+    color: var(--text);
     padding: 8px 16px;
-    font-size: 13px;
+    font-size: 11px;
     font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     text-align: center;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid rgba(166, 52, 41, 0.35);
   }
   header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 14px 20px;
-    background: var(--card);
+    gap: 16px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 18px 20px;
     border-bottom: 1px solid var(--border);
   }
-  header h1 { margin: 0; font-size: 18px; }
-  .header-actions { display: flex; gap: 8px; align-items: center; }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    background: var(--card);
+    border: 1px solid var(--border-strong);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    flex-shrink: 0;
+  }
+  header h1 {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+  }
+  .header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .nav-link {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    padding: 4px 6px;
+  }
+  .nav-link:hover { color: var(--text); }
   main { max-width: 1200px; margin: 0 auto; padding: 20px; }
   .card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px;
+    padding: 18px;
     margin-bottom: 16px;
   }
-  .login-wrap { max-width: 420px; margin: 64px auto; }
+  .login-wrap { max-width: 440px; margin: 72px auto; padding: 0 20px; }
   .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   .grid-2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
-  .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  .stat-val { font-size: 22px; font-weight: 700; margin-top: 4px; font-family: var(--mono); }
-  .stat-sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
-  nav.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
-  nav.tabs button {
-    background: var(--card);
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 8px 14px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-weight: 500;
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+  .stat-val { font-size: 20px; font-weight: 600; margin-top: 6px; font-family: var(--sans); letter-spacing: -0.01em; }
+  .stat-sub { font-size: 11px; color: var(--dim); font-family: var(--mono); margin-top: 2px; }
+  nav.tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--border);
   }
-  nav.tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  nav.tabs button {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    padding: 10px 16px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  nav.tabs button:hover { color: var(--text); }
+  nav.tabs button.active {
+    color: var(--text);
+    background: var(--card);
+    border-color: var(--border) var(--border) var(--accent);
+  }
   button, input, select, textarea { font: inherit; color: var(--text); }
   button {
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
     background: var(--card);
-    padding: 7px 12px;
-    border-radius: 7px;
+    padding: 8px 14px;
     cursor: pointer;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.primary:hover { background: var(--accent-hover); }
-  button.danger { color: var(--danger); border-color: var(--danger); }
-  button.danger:hover { background: var(--danger-bg); }
-  button.small { padding: 4px 8px; font-size: 12px; }
-  button:disabled { opacity: 0.45; cursor: not-allowed; }
-  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  button:hover:not(:disabled) { background: var(--card-raised); border-color: var(--text); }
+  button.primary { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #f0f0ea; border-color: #f0f0ea; }
+  button.danger { color: var(--danger); border-color: rgba(166, 52, 41, 0.55); background: transparent; }
+  button.danger:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--accent); }
+  button.small { padding: 5px 10px; font-size: 10px; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  label {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
   input, select, textarea {
     width: 100%;
     padding: 8px 10px;
     border: 1px solid var(--border);
-    border-radius: 7px;
     background: var(--bg);
+    font-size: 13px;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--border-strong);
   }
   textarea { font-family: var(--mono); font-size: 12px; min-height: 92px; resize: vertical; }
-  .field { margin-bottom: 10px; }
+  .field { margin-bottom: 12px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .badge {
     display: inline-block;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11px;
+    padding: 2px 7px;
+    font-size: 10px;
     font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
     border: 1px solid var(--border);
+    color: var(--muted);
   }
-  .badge.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
-  .badge.bad { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
-  .badge.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(142, 158, 140, 0.3); }
+  .badge.bad { background: var(--danger-bg); color: var(--danger); border-color: rgba(166, 52, 41, 0.4); }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(212, 166, 106, 0.3); }
   .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-  th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 600; }
+  tr:hover td { background: rgba(220, 220, 214, 0.015); }
   .mono { font-family: var(--mono); font-size: 12px; }
   .muted { color: var(--muted); font-size: 12px; }
   .callout {
-    border: 1px solid var(--warn);
-    background: var(--warn-bg);
+    border: 1px solid rgba(166, 52, 41, 0.55);
+    background: var(--accent-soft);
     color: var(--text);
-    border-radius: 8px;
-    padding: 12px;
-    margin-bottom: 14px;
+    padding: 14px;
+    margin-bottom: 16px;
   }
   .notice {
     border: 1px solid var(--border);
+    border-left: 2px solid var(--accent);
     background: var(--bg);
-    border-radius: 8px;
     padding: 10px 12px;
-    font-size: 13px;
+    font-size: 12px;
+    color: var(--muted);
     margin-bottom: 12px;
   }
   pre.out {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px;
+    padding: 12px;
     overflow: auto;
     max-height: 280px;
     font-family: var(--mono);
     font-size: 12px;
-    margin: 8px 0 0;
+    margin: 10px 0 0;
+    color: var(--text);
   }
-  h2 { margin: 0 0 12px; font-size: 16px; }
-  h3 { margin: 0 0 10px; font-size: 14px; }
-  .err { color: var(--danger); font-size: 13px; margin-top: 8px; }
-  .hint { font-size: 11px; color: var(--muted); margin-top: 3px; }
-  a { color: var(--accent); }
+  h2 {
+    margin: 0 0 14px;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+  }
+  h3 {
+    margin: 0 0 10px;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+  .err { color: var(--danger); font-size: 12px; margin-top: 10px; }
+  .hint { font-size: 11px; color: var(--dim); margin-top: 4px; }
+  a { color: var(--text); }
+  a:hover { color: #fff; }
+  code { color: var(--text); font-family: var(--mono); }
+  @media (max-width: 640px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    header, main { padding-left: 14px; padding-right: 14px; }
+  }
 </style>
 </head>
 <body>
@@ -176,28 +277,39 @@
 
 <div id="login-view" class="login-wrap">
   <div class="card">
-    <h1 style="margin:0 0 6px;font-size:20px;">Libre Guild Sandbox</h1>
-    <p class="muted" style="margin:0 0 16px;">Admin Console — enter your <code>ADMIN_API_KEY</code> to manage the sandbox.</p>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+      <span class="brand-mark">LG</span>
+      <div>
+        <h1 style="margin:0;font-family:var(--sans);font-size:18px;font-weight:500;">Libre Guild Sandbox</h1>
+        <div class="muted" style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;">Admin Console</div>
+      </div>
+    </div>
+    <p class="muted" style="margin:0 0 16px;">Enter your <code>ADMIN_API_KEY</code> to manage the ledger and identity registry.</p>
     <form id="login-form">
       <div class="field">
         <label for="admin-token-input">Admin API Key (Password)</label>
         <input id="admin-token-input" type="password" autocomplete="current-password" required placeholder="Paste ADMIN_API_KEY">
       </div>
-      <button type="submit" class="primary" style="width:100%;">Log in</button>
+      <button type="submit" class="primary" style="width:100%;">Log in →</button>
       <div id="login-error" class="err"></div>
     </form>
-    <p class="hint" style="margin-top:12px;">The key stays in this browser tab's <code>sessionStorage</code> only and is sent as a Bearer header. OpenAPI docs: <a href="/docs">/docs</a></p>
+    <p class="hint" style="margin-top:14px;">Stored only in this browser tab's <code>sessionStorage</code>. Sent as a Bearer header.<br><a href="/">← Home</a> · <a href="/docs">OpenAPI Docs →</a></p>
   </div>
 </div>
 
 <div id="app-view" class="hidden">
   <header>
-    <div>
-      <h1>Libre Guild Sandbox — Admin Console</h1>
-      <div class="muted" id="header-meta"></div>
-    </div>
+    <a class="brand" href="/">
+      <span class="brand-mark">LG</span>
+      <span>
+        <h1>Libre Guild Sandbox — Admin Console</h1>
+        <div class="muted" id="header-meta" style="font-size:11px;"></div>
+      </span>
+    </a>
     <div class="header-actions">
-      <a href="/docs" class="muted" style="margin-right:6px;">/docs</a>
+      <a href="/" class="nav-link">Home</a>
+      <a href="/simulator" class="nav-link">Simulator</a>
+      <a href="/docs" class="nav-link">Docs</a>
       <button id="refresh-btn">Refresh</button>
       <button id="logout-btn">Log out</button>
     </div>

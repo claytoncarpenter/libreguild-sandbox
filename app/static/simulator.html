@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#090a0a" />
+  <title>Libre Guild Sandbox — Agent Simulator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090a0a;
+      --card: #0f1111;
+      --card-raised: #141717;
+      --text: #dcdcd6;
+      --muted: #7c807b;
+      --dim: #4c504c;
+      --border: rgba(220, 220, 214, 0.11);
+      --border-strong: rgba(220, 220, 214, 0.22);
+      --accent: #a63429;
+      --accent-soft: rgba(166, 52, 41, 0.14);
+      --danger: #d46559;
+      --danger-bg: rgba(166, 52, 41, 0.18);
+      --ok: #8e9e8c;
+      --ok-bg: rgba(142, 158, 140, 0.14);
+      --warn: #d4a66a;
+      --warn-bg: rgba(166, 52, 41, 0.14);
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 13px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    body::before {
+      background-image:
+        linear-gradient(rgba(220, 220, 214, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(220, 220, 214, 0.02) 1px, transparent 1px);
+      background-size: 64px 64px;
+      content: "";
+      inset: 0;
+      pointer-events: none;
+      position: fixed;
+      z-index: -2;
+    }
+    body::after {
+      background: radial-gradient(circle at 50% 0%, rgba(166, 52, 41, 0.055), transparent 58%);
+      content: "";
+      inset: 0;
+      pointer-events: none;
+      position: fixed;
+      z-index: -1;
+    }
+    ::selection { background: var(--text); color: var(--bg); }
+    .hidden { display: none !important; }
+    .banner {
+      background: var(--accent-soft);
+      color: var(--text);
+      padding: 8px 16px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-align: center;
+      border-bottom: 1px solid rgba(166, 52, 41, 0.35);
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: inherit;
+      text-decoration: none;
+    }
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      flex-shrink: 0;
+    }
+    header h1 {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+    .nav-links { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .nav-link {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-decoration: none;
+    }
+    .nav-link:hover { color: var(--text); }
+    main { max-width: 1200px; margin: 0 auto; padding: 24px 20px 48px; }
+    .grid-2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+    .grid-stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-family: var(--sans);
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+    h3 {
+      margin: 0 0 8px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .kicker {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+    .hint { color: var(--dim); font-size: 11px; margin-top: 4px; }
+    label {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+    input, select, button { font: inherit; color: var(--text); }
+    input[type="text"], input[type="password"], input[type="number"], input[type="url"], select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 13px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--border-strong); }
+    .field { margin-bottom: 14px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .toggle-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--border-strong);
+      margin-bottom: 14px;
+    }
+    .toggle-btn {
+      background: var(--bg);
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      padding: 11px 14px;
+      text-transform: uppercase;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .toggle-btn + .toggle-btn { border-left: 1px solid var(--border-strong); }
+    .toggle-btn.active {
+      background: var(--text);
+      color: var(--bg);
+    }
+    button.action {
+      border: 1px solid var(--border-strong);
+      background: var(--card);
+      padding: 9px 16px;
+      cursor: pointer;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    button.action:hover:not(:disabled) { background: var(--card-raised); border-color: var(--text); }
+    button.primary {
+      background: var(--text);
+      border: 1px solid var(--text);
+      color: var(--bg);
+      font-weight: 600;
+      padding: 11px 18px;
+      cursor: pointer;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    button.primary:hover:not(:disabled) { background: #f0f0ea; border-color: #f0f0ea; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+    .checkbox-row input { width: auto; accent-color: var(--accent); }
+    .notice {
+      border: 1px solid var(--border);
+      border-left: 2px solid var(--accent);
+      background: var(--bg);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+    .stat-val { font-size: 20px; font-weight: 600; font-family: var(--sans); margin-top: 4px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(142, 158, 140, 0.3); }
+    .badge.bad { background: var(--danger-bg); color: var(--danger); border-color: rgba(166, 52, 41, 0.4); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(212, 166, 106, 0.3); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 600; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .transcript {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 12px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+    .log-line {
+      display: grid;
+      grid-template-columns: 74px 86px 140px 1fr;
+      gap: 10px;
+      padding: 6px 4px;
+      border-bottom: 1px dashed var(--line, rgba(220, 220, 214, 0.08));
+      font-size: 12px;
+      align-items: baseline;
+    }
+    .log-line:last-child { border-bottom: none; }
+    .log-round { color: var(--dim); }
+    .log-agent { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .log-detail { color: var(--muted); }
+    .log-note { color: var(--dim); font-size: 11px; margin-left: 6px; }
+    .err { color: var(--danger); font-size: 12px; margin-top: 8px; }
+    details summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    details summary:hover { color: var(--text); }
+    a { color: var(--text); }
+    @media (max-width: 720px) {
+      .log-line { grid-template-columns: 1fr; gap: 2px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="banner">SANDBOX ONLY — fake units, no real value · LLM calls use your configured provider</div>
+
+  <header>
+    <a class="brand" href="/">
+      <span class="brand-mark">LG</span>
+      <span>
+        <h1>Libre Guild Sandbox — Agent Simulator</h1>
+        <div class="muted" style="font-size:11px;">Spawn agents with live balances, identities &amp; transactions</div>
+      </span>
+    </a>
+    <nav class="nav-links">
+      <a class="nav-link" href="/">Home</a>
+      <a class="nav-link" href="/admin-ui">Admin UI</a>
+      <a class="nav-link" href="/docs">Docs</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="grid-2">
+      <section class="card">
+        <div class="kicker">Configuration</div>
+        <h2>Launch Simulation</h2>
+
+        <form id="sim-form">
+          <div class="field">
+            <label for="admin-key">Admin API Key</label>
+            <input id="admin-key" type="password" required autocomplete="current-password" placeholder="Paste ADMIN_API_KEY (shared with /admin-ui tab)" />
+          </div>
+
+          <label>Provider</label>
+          <div class="toggle-group" role="group" aria-label="LLM Provider">
+            <button type="button" class="toggle-btn active" data-provider="ollama" id="btn-ollama">Ollama</button>
+            <button type="button" class="toggle-btn" data-provider="openrouter" id="btn-openrouter">OpenRouter</button>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="dry-run-toggle" />
+            <span>Dry-run mode (scripted decisions, $0 / no LLM calls)</span>
+          </label>
+
+          <!-- OLLAMA PANEL -->
+          <div id="panel-ollama">
+            <div class="field">
+              <label for="ollama-url">Ollama Host URL</label>
+              <div class="row">
+                <input id="ollama-url" type="url" value="http://100.64.0.2:11434" style="flex:1;" />
+                <button type="button" class="action" id="load-models-btn">Load Models</button>
+              </div>
+              <div class="hint" id="ollama-models-status">Pre-configured for your Tailscale/Headscale Ollama host.</div>
+            </div>
+            <div class="field">
+              <label for="ollama-model">Ollama Model</label>
+              <input id="ollama-model" type="text" value="llama3.2" list="ollama-model-list" placeholder="e.g. llama3.2, qwen2.5:7b" />
+              <datalist id="ollama-model-list"></datalist>
+            </div>
+          </div>
+
+          <!-- OPENROUTER PANEL -->
+          <div id="panel-openrouter" class="hidden">
+            <div class="notice">OpenRouter API calls use real credits on your key. The key is used only in memory for this single run and is never stored or logged.</div>
+            <div class="field">
+              <label for="openrouter-key">OpenRouter API Key</label>
+              <input id="openrouter-key" type="password" autocomplete="off" placeholder="sk-or-v1-..." />
+            </div>
+            <div class="field">
+              <label for="openrouter-model">OpenRouter Model</label>
+              <input id="openrouter-model" type="text" value="meta-llama/llama-3.3-70b-instruct:free" placeholder="provider/model" />
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="field" style="flex:1;min-width:120px;">
+              <label for="agent-count">Agents (2–10)</label>
+              <input id="agent-count" type="number" min="2" max="10" step="1" value="3" required />
+            </div>
+            <div class="field" style="flex:1;min-width:120px;">
+              <label for="rounds">Rounds (1–5)</label>
+              <input id="rounds" type="number" min="1" max="5" step="1" value="2" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="start-balance">Starting Balance per Agent (micros)</label>
+            <input id="start-balance" type="number" min="100000" max="100000000" step="100000" value="5000000" required />
+            <div class="hint" id="start-balance-hint">5.00 fake USD per agent</div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="issue-loans" checked />
+            <span>Issue starter loans (500,000 micros) to half of the agents</span>
+          </label>
+
+          <details style="margin:10px 0 14px;border:1px solid var(--border);padding:10px 12px;background:var(--bg);">
+            <summary>LangSmith Tracing (optional — per simulated agent)</summary>
+            <div style="margin-top:10px;">
+              <div class="field">
+                <label for="langsmith-key">LangSmith API Key</label>
+                <input id="langsmith-key" type="password" autocomplete="off" placeholder="lsv2_pt_... (never stored)" />
+              </div>
+              <div class="row">
+                <div class="field" style="flex:1;margin-bottom:4px;">
+                  <label for="langsmith-project">Project Name</label>
+                  <input id="langsmith-project" type="text" value="libreguild-sandbox" />
+                </div>
+                <div class="field" style="flex:1;margin-bottom:4px;">
+                  <label for="langsmith-endpoint">Endpoint</label>
+                  <input id="langsmith-endpoint" type="url" value="https://api.smith.langchain.com" />
+                </div>
+              </div>
+              <div class="hint">Sends nested traces: simulation → agent → LLM call / ledger action. Errors never abort the run.</div>
+            </div>
+          </details>
+
+          <button type="submit" class="primary" id="run-btn" style="width:100%;">Run Simulation →</button>
+          <div id="sim-error" class="err"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="kicker">Behavior &amp; Safety</div>
+        <h2>What a simulation does</h2>
+        <p class="muted">Each run creates real sandbox accounts and bound identity records through the same double-entry ledger invariants:</p>
+        <ul class="muted" style="padding-left:18px;margin:10px 0 16px;">
+          <li>Mints starting fake dollars from <code>world_source</code> and optional guild loans from <code>treasury</code>.</li>
+          <li>Seeds each agent with 8 domain memory chunks and 50 salted private-chunk commitments at its genesis checkpoint.</li>
+          <li>In each round, active agents choose one JSON action: <code>transfer</code>, <code>compute</code>, <code>repay</code>, <code>checkpoint</code>, <code>fork</code>, or <code>hold</code>.</li>
+          <li>Invalid model outputs or overdraft attempts safely log as skipped/fallback without aborting the run.</li>
+          <li>Ollama records <code>model.kind = "open"</code>; OpenRouter records <code>model.kind = "closed"</code> (asserted, not proven).</li>
+        </ul>
+        <div class="notice" style="margin-bottom:0;">
+          <strong>Key handling:</strong> <code>ADMIN_API_KEY</code> stays in tab <code>sessionStorage</code> (same key as <code>/admin-ui</code>). Your OpenRouter key is <em>never</em> saved to browser storage, <code>.env</code>, or SQLite.
+        </div>
+      </section>
+    </div>
+
+    <div id="results" class="hidden">
+      <div class="grid-stats" id="result-stats"></div>
+
+      <section class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <h2 style="margin:0;">Spawned Agents &amp; Identities</h2>
+          <span class="badge ok" id="balanced-badge">Balanced</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Name</th><th>Role</th><th>Status</th><th>Balance</th><th>Identity</th><th>Branches</th><th>Checkpoints</th><th>Genesis Div</th></tr>
+            </thead>
+            <tbody id="agents-tbody"></tbody>
+          </table>
+        </div>
+        <details style="margin-top:12px;">
+          <summary>One-time agent API keys (in memory only — not persisted)</summary>
+          <div id="keys-list" class="mono muted" style="margin-top:8px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);padding:10px;"></div>
+        </details>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <h2 style="margin:0;">Relay Transcript</h2>
+          <span class="muted" id="transcript-meta"></span>
+        </div>
+        <div class="transcript" id="transcript-log"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    const SESSION_KEY = "libreguild_admin_key";
+    const $ = (id) => document.getElementById(id);
+    let selectedProvider = "ollama";
+
+    const existingKey = sessionStorage.getItem(SESSION_KEY);
+    if (existingKey) $("admin-key").value = existingKey;
+
+    function el(tag, attrs = {}, children = []) {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === "class") node.className = v;
+        else if (k === "text") node.textContent = v;
+        else if (v !== null && v !== undefined) node.setAttribute(k, String(v));
+      }
+      for (const c of children) node.append(typeof c === "string" ? document.createTextNode(c) : c);
+      return node;
+    }
+
+    function fmtUsd(micros) {
+      return (Number(micros) / 1_000_000).toFixed(2);
+    }
+
+    function syncProviderUI() {
+      const dryRun = $("dry-run-toggle").checked;
+      $("btn-ollama").classList.toggle("active", selectedProvider === "ollama");
+      $("btn-openrouter").classList.toggle("active", selectedProvider === "openrouter");
+      $("panel-ollama").classList.toggle("hidden", dryRun || selectedProvider !== "ollama");
+      $("panel-openrouter").classList.toggle("hidden", dryRun || selectedProvider !== "openrouter");
+    }
+
+    $("btn-ollama").addEventListener("click", () => { selectedProvider = "ollama"; syncProviderUI(); });
+    $("btn-openrouter").addEventListener("click", () => { selectedProvider = "openrouter"; syncProviderUI(); });
+    $("dry-run-toggle").addEventListener("change", syncProviderUI);
+
+    $("start-balance").addEventListener("input", () => {
+      $("start-balance-hint").textContent = `${fmtUsd($("start-balance").value || 0)} fake USD per agent`;
+    });
+
+    $("load-models-btn").addEventListener("click", async () => {
+      const adminKey = $("admin-key").value.trim();
+      const url = $("ollama-url").value.trim();
+      if (!adminKey) {
+        $("ollama-models-status").textContent = "Enter ADMIN_API_KEY first.";
+        return;
+      }
+      sessionStorage.setItem(SESSION_KEY, adminKey);
+      $("ollama-models-status").textContent = `Querying ${url}...`;
+      try {
+        const res = await fetch(`/admin/simulator/ollama-models?base_url=${encodeURIComponent(url)}`, {
+          headers: { Authorization: `Bearer ${adminKey}` },
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const dl = $("ollama-model-list");
+        dl.innerHTML = "";
+        for (const m of data.models) {
+          dl.append(el("option", { value: m.name }));
+        }
+        if (data.models.length) {
+          $("ollama-model").value = data.models[0].name;
+          $("ollama-models-status").textContent = `Loaded ${data.models.length} model(s) from ${data.base_url}.`;
+        } else {
+          $("ollama-models-status").textContent = `Connected to ${data.base_url}, but no pulled models were returned.`;
+        }
+      } catch (err) {
+        $("ollama-models-status").textContent = `Error: ${err.message}`;
+      }
+    });
+
+    function renderResults(data) {
+      $("results").classList.remove("hidden");
+      const stats = $("result-stats");
+      stats.innerHTML = "";
+      const cards = [
+        ["Run ID", data.run_id],
+        ["Provider", data.provider],
+        ["Model", data.model.value],
+        ["LLM Calls / Fallbacks", `${data.llm_calls} / ${data.fallback_count}`],
+        ["Events Logged", String(data.transcript.length)],
+        ["LangSmith", data.langsmith?.enabled ? `${data.langsmith.runs_sent} calls (${data.langsmith.error_count} err)` : "Off"],
+      ];
+      for (const [label, val] of cards) {
+        stats.append(el("div", { class: "card", style: "margin:0;padding:14px;" }, [
+          el("div", { class: "stat-label", text: label }),
+          el("div", { class: "stat-val", style: "font-size:15px;word-break:break-all;", text: val }),
+        ]));
+      }
+
+      const balBadge = $("balanced-badge");
+      balBadge.textContent = data.is_balanced ? "Ledger Balanced" : "UNBALANCED";
+      balBadge.className = "badge " + (data.is_balanced ? "ok" : "bad");
+
+      const tbody = $("agents-tbody");
+      tbody.innerHTML = "";
+      const keyLines = [];
+      for (const a of data.agents) {
+        keyLines.push(`#${a.id} ${a.name}: ${a.api_key}`);
+        tbody.append(el("tr", {}, [
+          el("td", { class: "mono", text: String(a.id) }),
+          el("td", { text: a.name }),
+          el("td", { class: "muted", text: a.role }),
+          el("td", {}, [el("span", { class: "badge " + (a.status === "active" ? "ok" : "warn"), text: a.status })]),
+          el("td", { class: "mono", text: `$${fmtUsd(a.balance_micros)} (${a.balance_micros})` }),
+          el("td", { class: "mono", text: `#${a.identity_id}` }),
+          el("td", { class: "mono", text: String(a.branch_count) }),
+          el("td", { class: "mono", text: String(a.checkpoint_count) }),
+          el("td", { class: "mono", text: String(a.genesis_divergence) }),
+        ]));
+      }
+      $("keys-list").textContent = keyLines.join("\n");
+
+      const log = $("transcript-log");
+      log.innerHTML = "";
+      $("transcript-meta").textContent = `${data.transcript.length} events · ${data.rounds} round(s)`;
+      for (const item of data.transcript) {
+        const badgeCls = item.status === "ok" ? "ok" : (item.status === "fallback" ? "bad" : "warn");
+        log.append(el("div", { class: "log-line" }, [
+          el("span", { class: "log-round", text: `R${item.round}` }),
+          el("span", {}, [el("span", { class: `badge ${badgeCls}`, text: item.action })]),
+          el("span", { class: "log-agent", text: item.agent }),
+          el("span", { class: "log-detail" }, [
+            document.createTextNode(item.detail),
+            ...(item.note ? [el("span", { class: "log-note", text: `[${item.note}]` })] : []),
+          ]),
+        ]));
+      }
+    }
+
+    $("sim-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      $("sim-error").textContent = "";
+      const adminKey = $("admin-key").value.trim();
+      if (!adminKey) {
+        $("sim-error").textContent = "ADMIN_API_KEY is required.";
+        return;
+      }
+      sessionStorage.setItem(SESSION_KEY, adminKey);
+
+      const dryRun = $("dry-run-toggle").checked;
+      const provider = dryRun ? "scripted" : selectedProvider;
+      const body = {
+        provider,
+        model: provider === "openrouter"
+          ? $("openrouter-model").value.trim()
+          : (provider === "ollama" ? $("ollama-model").value.trim() : "deterministic-v1"),
+        agent_count: Number($("agent-count").value),
+        rounds: Number($("rounds").value),
+        starting_balance_micros: Number($("start-balance").value),
+        issue_loans: $("issue-loans").checked,
+      };
+      if (provider === "ollama") {
+        body.ollama_base_url = $("ollama-url").value.trim();
+      } else if (provider === "openrouter") {
+        const orKey = $("openrouter-key").value.trim();
+        if (!orKey) {
+          $("sim-error").textContent = "OpenRouter API key is required for OpenRouter mode.";
+          return;
+        }
+        body.openrouter_api_key = orKey;
+      }
+      const lsKey = $("langsmith-key").value.trim();
+      if (lsKey) {
+        body.langsmith_api_key = lsKey;
+        body.langsmith_project = $("langsmith-project").value.trim() || "libreguild-sandbox";
+        body.langsmith_endpoint = $("langsmith-endpoint").value.trim() || "https://api.smith.langchain.com";
+      }
+
+      const btn = $("run-btn");
+      btn.disabled = true;
+      btn.textContent = provider === "scripted" ? "Running dry-run..." : `Running with ${provider}...`;
+      try {
+        const res = await fetch("/admin/simulator/run", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminKey}`,
+          },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
+        renderResults(data);
+      } catch (err) {
+        $("sim-error").textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Simulation →";
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -38,6 +38,14 @@ A single-page, zero-dependency HTML console served directly by FastAPI (works of
 - **Ledger & Transactions:** faucet, issue loan, agent actions (transfer, compute charge, repay loan using an agent's API key), filterable journal entries, and **Reverse** (`POST /admin/entries/{id}/reverse`). Journal entries and postings remain immutable and cannot be deleted.
 - **Identity:** list/inspect registered identities and chain validity, submit checkpoints, fork branches, issue/verify private-chunk challenges, compare memories, and delete forked branches (`DELETE /admin/identity-branches/{id}`) or entire identities (`DELETE /admin/identities/{id}`).
 
+### Agent simulator (`/simulator`)
+
+An admin-only page matching the `libreguild.com` theme that spawns 2–10 agents with starting play-money balances, optional starter loans, account-bound genesis identities, and 50 private-chunk commitments, then runs 1–5 rounds of live actions (`transfer`, `compute`, `repay`, `checkpoint`, `fork`, or `hold`).
+
+- **Provider toggle:** switch between **Ollama** (pre-configured for `http://100.64.0.2:11434`, with a **Load Models** button calling `/admin/simulator/ollama-models`, restricted to loopback, RFC1918 LAN, and Tailscale `100.64.0.0/10` IPs) and **OpenRouter** (`https://openrouter.ai/api/v1/chat/completions`, key held in memory for that single run only and never persisted or logged).
+- **Dry-run mode:** optional `$0` scripted mode with no LLM calls.
+- **LangSmith tracing (optional):** enter a LangSmith API key (used only in memory, never stored) to emit nested per-agent traces (`simulation → agent → llm / action`) to LangSmith's REST API (`https://api.smith.langchain.com/runs`) with zero extra packages. Tracing failures never abort the simulation.
+
 ### 3. Run on Raspberry Pi (Docker + Headscale)
 
 Use a **separate** `.env` and freshly generated `ADMIN_API_KEY` on the Pi so dev and Pi state stay completely isolated:

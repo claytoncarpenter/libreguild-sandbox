@@ -11,7 +11,7 @@ from starlette.responses import JSONResponse
 from app.config import DISCLAIMER, Settings
 from app.db import Database
 from app.ledger import LedgerError
-from app.routes import admin, admin_ui, identity, public, transactions
+from app.routes import admin, admin_ui, identity, public, simulator, transactions
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(public.router)
     app.include_router(admin.router)
     app.include_router(admin_ui.router)
+    app.include_router(simulator.router)
     app.include_router(transactions.router)
     app.include_router(identity.router)
 
