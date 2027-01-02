@@ -9,7 +9,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 DEFAULT_LANGSMITH_ENDPOINT = "https://api.smith.langchain.com"
@@ -17,7 +17,7 @@ DEFAULT_LANGSMITH_PROJECT = "libreguild-sandbox"
 
 
 def _utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _iso(dt: datetime) -> str:
