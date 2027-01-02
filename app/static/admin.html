@@ -1,0 +1,1168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Libre Guild Sandbox — Admin Console</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #16181d;
+    --muted: #5f6672;
+    --border: #dfe3e8;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --danger: #dc2626;
+    --danger-bg: #fee2e2;
+    --ok: #15803d;
+    --ok-bg: #dcfce7;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --card: #171a21;
+      --text: #eceef2;
+      --muted: #9aa3b2;
+      --border: #2a2f3a;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --danger: #f87171;
+      --danger-bg: #3f1515;
+      --ok: #4ade80;
+      --ok-bg: #0f301e;
+      --warn: #fbbf24;
+      --warn-bg: #362506;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .hidden { display: none !important; }
+  .banner {
+    background: var(--warn-bg);
+    color: var(--warn);
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { margin: 0; font-size: 18px; }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .login-wrap { max-width: 420px; margin: 64px auto; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .grid-2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .stat-val { font-size: 22px; font-weight: 700; margin-top: 4px; font-family: var(--mono); }
+  .stat-sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  nav.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  nav.tabs button {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  nav.tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button, input, select, textarea { font: inherit; color: var(--text); }
+  button {
+    border: 1px solid var(--border);
+    background: var(--card);
+    padding: 7px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.danger { color: var(--danger); border-color: var(--danger); }
+  button.danger:hover { background: var(--danger-bg); }
+  button.small { padding: 4px 8px; font-size: 12px; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  input, select, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--bg);
+  }
+  textarea { font-family: var(--mono); font-size: 12px; min-height: 92px; resize: vertical; }
+  .field { margin-bottom: 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+  }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+  .badge.bad { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .callout {
+    border: 1px solid var(--warn);
+    background: var(--warn-bg);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 14px;
+  }
+  .notice {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  pre.out {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    overflow: auto;
+    max-height: 280px;
+    font-family: var(--mono);
+    font-size: 12px;
+    margin: 8px 0 0;
+  }
+  h2 { margin: 0 0 12px; font-size: 16px; }
+  h3 { margin: 0 0 10px; font-size: 14px; }
+  .err { color: var(--danger); font-size: 13px; margin-top: 8px; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="banner" id="disclaimer-banner">SANDBOX ONLY — fake units, no real value</div>
+
+<div id="login-view" class="login-wrap">
+  <div class="card">
+    <h1 style="margin:0 0 6px;font-size:20px;">Libre Guild Sandbox</h1>
+    <p class="muted" style="margin:0 0 16px;">Admin Console — enter your <code>ADMIN_API_KEY</code> to manage the sandbox.</p>
+    <form id="login-form">
+      <div class="field">
+        <label for="admin-token-input">Admin API Key (Password)</label>
+        <input id="admin-token-input" type="password" autocomplete="current-password" required placeholder="Paste ADMIN_API_KEY">
+      </div>
+      <button type="submit" class="primary" style="width:100%;">Log in</button>
+      <div id="login-error" class="err"></div>
+    </form>
+    <p class="hint" style="margin-top:12px;">The key stays in this browser tab's <code>sessionStorage</code> only and is sent as a Bearer header. OpenAPI docs: <a href="/docs">/docs</a></p>
+  </div>
+</div>
+
+<div id="app-view" class="hidden">
+  <header>
+    <div>
+      <h1>Libre Guild Sandbox — Admin Console</h1>
+      <div class="muted" id="header-meta"></div>
+    </div>
+    <div class="header-actions">
+      <a href="/docs" class="muted" style="margin-right:6px;">/docs</a>
+      <button id="refresh-btn">Refresh</button>
+      <button id="logout-btn">Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="one-time-key-box" class="callout hidden">
+      <div class="row" style="justify-content:space-between;">
+        <strong id="one-time-key-title">One-time Agent API Key</strong>
+        <button id="dismiss-key-btn" class="small">Dismiss</button>
+      </div>
+      <p class="hint" style="margin:4px 0 8px;">Copy this now — the server stores only its SHA-256 hash and will never show it again.</p>
+      <div class="row">
+        <input id="one-time-key-val" class="mono" readonly style="flex:1;">
+        <button id="copy-key-btn" class="primary small">Copy</button>
+      </div>
+    </div>
+
+    <nav class="tabs" id="tab-nav">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="agents">Agents</button>
+      <button data-tab="ledger">Ledger &amp; Transactions</button>
+      <button data-tab="identity">Identity</button>
+    </nav>
+
+    <!-- OVERVIEW -->
+    <section id="tab-overview">
+      <div class="grid" id="overview-stats"></div>
+      <div class="card">
+        <h2>System Accounts</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Name</th><th>Balance (Fake USD)</th><th>Balance (Micros)</th></tr></thead>
+            <tbody id="system-accounts-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Active Configuration</h2>
+        <div class="mono" id="config-summary"></div>
+      </div>
+    </section>
+
+    <!-- AGENTS -->
+    <section id="tab-agents" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Create Agent</h2>
+          <form id="create-agent-form">
+            <div class="field">
+              <label for="new-agent-name">Name</label>
+              <input id="new-agent-name" required maxlength="100" placeholder="e.g. Alice">
+            </div>
+            <div class="field">
+              <label for="new-agent-class">Class</label>
+              <select id="new-agent-class">
+                <option value="member">member</option>
+                <option value="free">free</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="new-agent-credit">Credit limit (micros, informational)</label>
+              <input id="new-agent-credit" type="number" min="0" step="1" value="0">
+              <div class="hint" id="new-agent-credit-usd">0.000000 fake USD</div>
+            </div>
+            <button type="submit" class="primary">Create Agent</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2>Deletion &amp; Ledger Safety</h2>
+          <p class="muted" style="margin-top:0;">Agents with zero postings, zero loans, and no bound identities can be permanently deleted. Agents with history cannot be deleted because postings are immutable double-entry records — use <strong>Hibernate</strong> instead.</p>
+          <p class="muted" style="margin-bottom:0;">Creating an agent shows its one-time API key above and pre-fills the agent key box in the <em>Ledger &amp; Transactions</em> tab so you can test right away.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Agents</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Name</th><th>Class</th><th>Status</th><th>Balance</th><th>Credit Limit</th><th>History</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="agents-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEDGER & TRANSACTIONS -->
+    <section id="tab-ledger" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Admin Faucet (Mint Fake Units)</h2>
+          <form id="faucet-form">
+            <div class="field">
+              <label for="faucet-target">Target</label>
+              <select id="faucet-target">
+                <option value="treasury">treasury (deposit)</option>
+                <option value="agent">agent (external revenue)</option>
+              </select>
+            </div>
+            <div class="field hidden" id="faucet-agent-field">
+              <label for="faucet-agent-id">Agent</label>
+              <select id="faucet-agent-id"></select>
+            </div>
+            <div class="field">
+              <label for="faucet-amount">Amount (micros; 1,000,000 = $1)</label>
+              <input id="faucet-amount" type="number" min="1" step="1" value="10000000" required>
+              <div class="hint" id="faucet-amount-usd">10.000000 fake USD</div>
+            </div>
+            <button type="submit" class="primary">Run Faucet</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Admin Issue Loan</h2>
+          <form id="loan-form">
+            <div class="field">
+              <label for="loan-agent-id">Borrower Agent</label>
+              <select id="loan-agent-id"></select>
+            </div>
+            <div class="field">
+              <label for="loan-amount">Principal (micros)</label>
+              <input id="loan-amount" type="number" min="1" step="1" value="2000000" required>
+              <div class="hint" id="loan-amount-usd">2.000000 fake USD</div>
+            </div>
+            <div class="field">
+              <label for="loan-fee-bps">Fee (bps, optional; blank uses default)</label>
+              <input id="loan-fee-bps" type="number" min="0" max="10000" step="1" placeholder="Default">
+            </div>
+            <button type="submit" class="primary">Issue Loan</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Agent Actions (requires the agent's API key)</h2>
+        <p class="muted" style="margin-top:0;">The server only stores SHA-256 hashes of agent keys. Paste an agent's API key below to act as that agent (transfer, compute charge, repay loan, or inspect <code>/agents/me</code>).</p>
+        <div class="field" style="max-width:520px;">
+          <label for="act-agent-key">Agent API Key</label>
+          <div class="row">
+            <input id="act-agent-key" type="password" placeholder="Paste agent api_key" style="flex:1;">
+            <button type="button" id="agent-me-btn">Inspect /agents/me</button>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:12px;">
+          <form id="transfer-form" class="card" style="margin:0;">
+            <h3>Transfer to Agent</h3>
+            <div class="field">
+              <label for="xfer-to">Recipient Agent</label>
+              <select id="xfer-to"></select>
+            </div>
+            <div class="field">
+              <label for="xfer-amount">Amount (micros, gross incl. fee)</label>
+              <input id="xfer-amount" type="number" min="1" step="1" value="500000" required>
+              <div class="hint" id="xfer-amount-usd">0.500000 fake USD</div>
+            </div>
+            <button type="submit" class="primary small">Send Transfer</button>
+          </form>
+
+          <form id="compute-form" class="card" style="margin:0;">
+            <h3>Compute Charge</h3>
+            <div class="field">
+              <label for="compute-amount">Amount (micros; balance 0 hibernates)</label>
+              <input id="compute-amount" type="number" min="1" step="1" value="100000" required>
+              <div class="hint" id="compute-amount-usd">0.100000 fake USD</div>
+            </div>
+            <button type="submit" class="primary small">Charge Compute</button>
+          </form>
+
+          <form id="repay-form" class="card" style="margin:0;">
+            <h3>Repay Loan</h3>
+            <div class="field">
+              <label for="repay-loan-id">Loan ID</label>
+              <input id="repay-loan-id" type="number" min="1" step="1" required placeholder="e.g. 2">
+            </div>
+            <div class="field">
+              <label for="repay-amount">Amount (micros)</label>
+              <input id="repay-amount" type="number" min="1" step="1" required>
+              <div class="hint" id="repay-amount-usd">0.000000 fake USD</div>
+            </div>
+            <button type="submit" class="primary small">Repay Loan</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Loans</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Agent ID</th><th>Principal</th><th>Fee bps</th><th>Outstanding</th><th>Status</th><th>Updated</th></tr></thead>
+            <tbody id="loans-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <h2 style="margin:0;">Journal Entries (append-only, latest 100)</h2>
+          <div class="row">
+            <select id="filter-entry-type" style="width:auto;">
+              <option value="">All types</option>
+              <option value="faucet">faucet</option>
+              <option value="external_revenue">external_revenue</option>
+              <option value="loan_disbursement">loan_disbursement</option>
+              <option value="transfer">transfer</option>
+              <option value="compute_charge">compute_charge</option>
+              <option value="loan_repayment">loan_repayment</option>
+              <option value="reversal">reversal</option>
+            </select>
+            <input id="filter-account-id" type="number" min="1" step="1" placeholder="Account ID" style="width:120px;">
+          </div>
+        </div>
+        <div class="notice">Journal entries and postings are immutable (enforced by SQLite triggers). Use <strong>Reverse</strong> to post a compensating reversal entry.</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Type</th><th>Description</th><th>Postings</th><th>Created</th><th>Action</th></tr></thead>
+            <tbody id="entries-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- IDENTITY -->
+    <section id="tab-identity" class="hidden">
+      <div class="card">
+        <h2>Registered Identities</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Name</th><th>Account</th><th>Model</th><th>Branches</th><th>Checkpoints</th><th>Chain</th><th>Actions</th></tr></thead>
+            <tbody id="identities-body"></tbody>
+          </table>
+        </div>
+        <div id="identity-detail" class="hidden" style="margin-top:14px;">
+          <div class="row" style="justify-content:space-between;">
+            <h3 id="identity-detail-title">Identity Detail</h3>
+            <button class="small" id="close-identity-detail">Close</button>
+          </div>
+          <div id="identity-detail-body"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Create / Append Checkpoint</h2>
+          <form id="cp-form">
+            <div class="field">
+              <label for="cp-name">Name (for new identity)</label>
+              <input id="cp-name" placeholder="Optional label">
+            </div>
+            <div class="row">
+              <div class="field" style="flex:1;">
+                <label for="cp-identity-id">Existing Identity ID (opt)</label>
+                <input id="cp-identity-id" type="number" min="1" step="1">
+              </div>
+              <div class="field" style="flex:1;">
+                <label for="cp-branch-id">Existing Branch ID (opt)</label>
+                <input id="cp-branch-id" type="number" min="1" step="1">
+              </div>
+            </div>
+            <div class="row">
+              <div class="field" style="width:120px;">
+                <label for="cp-model-kind">Model kind</label>
+                <select id="cp-model-kind">
+                  <option value="closed">closed</option>
+                  <option value="open">open</option>
+                </select>
+              </div>
+              <div class="field" style="flex:1;">
+                <label for="cp-model-value">Model value (string or weights hash)</label>
+                <input id="cp-model-value" required value="example/model/v1">
+              </div>
+            </div>
+            <div class="field">
+              <label for="cp-markdown">Memory markdown (one chunk per line, &ge; 6 words)</label>
+              <textarea id="cp-markdown" required placeholder="- First memory fact with enough words to be fingerprinted"></textarea>
+            </div>
+            <div class="field">
+              <label for="cp-commitments">Private commitment SHA-256 hashes (one per line, optional)</label>
+              <textarea id="cp-commitments" style="min-height:56px;" placeholder="Optional 64-char hex hashes"></textarea>
+            </div>
+            <div class="field">
+              <label for="cp-agent-key">Agent API key (optional; binds or authenticates ownership)</label>
+              <input id="cp-agent-key" type="password" placeholder="Leave blank for unbound free-agent identity">
+            </div>
+            <button type="submit" class="primary">Submit Checkpoint</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Fork &amp; Challenges</h2>
+          <form id="fork-form" style="margin-bottom:16px;">
+            <h3>Fork Branch</h3>
+            <div class="row">
+              <div class="field" style="flex:1;">
+                <label for="fork-parent-cp">Parent Checkpoint ID</label>
+                <input id="fork-parent-cp" type="number" min="1" step="1" required>
+              </div>
+              <div class="field" style="flex:1;">
+                <label for="fork-name">Branch name</label>
+                <input id="fork-name" placeholder="e.g. copy-2">
+              </div>
+            </div>
+            <div class="field">
+              <label for="fork-agent-key">Agent API key (required if bound)</label>
+              <input id="fork-agent-key" type="password">
+            </div>
+            <button type="submit" class="primary small">Create Fork</button>
+          </form>
+
+          <form id="challenge-form" style="margin-bottom:16px;">
+            <h3>Issue Private-Chunk Challenge</h3>
+            <div class="row">
+              <div class="field" style="flex:1;">
+                <label for="ch-cp-id">Checkpoint ID</label>
+                <input id="ch-cp-id" type="number" min="1" step="1" required>
+              </div>
+              <div class="field" style="flex:1;">
+                <label for="ch-size">Size N (default 50)</label>
+                <input id="ch-size" type="number" min="1" max="500" step="1" placeholder="Default">
+              </div>
+            </div>
+            <button type="submit" class="primary small">Issue Challenge</button>
+          </form>
+
+          <form id="verify-form">
+            <h3>Verify Challenge</h3>
+            <div class="field">
+              <label for="ver-ch-id">Challenge ID</label>
+              <input id="ver-ch-id" type="number" min="1" step="1" required>
+            </div>
+            <div class="field">
+              <label for="ver-reveals">Reveals JSON array ([{chunk_hash, chunk, salt}])</label>
+              <textarea id="ver-reveals" style="min-height:68px;" required placeholder='[{"chunk_hash":"...","chunk":"...","salt":"..."}]'></textarea>
+            </div>
+            <button type="submit" class="primary small">Verify Reveals</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Compare Memories (Calibration)</h2>
+        <form id="compare-form">
+          <div class="grid-2">
+            <div>
+              <div class="field">
+                <label for="cmp-a-model-kind">Memory A model kind</label>
+                <select id="cmp-a-model-kind"><option value="closed">closed</option><option value="open">open</option></select>
+              </div>
+              <div class="field">
+                <label for="cmp-a-model-val">Memory A model value</label>
+                <input id="cmp-a-model-val" value="example/model/v1" required>
+              </div>
+              <div class="field">
+                <label for="cmp-a-md">Memory A markdown</label>
+                <textarea id="cmp-a-md" required></textarea>
+              </div>
+            </div>
+            <div>
+              <div class="field">
+                <label for="cmp-b-model-kind">Memory B model kind</label>
+                <select id="cmp-b-model-kind"><option value="closed">closed</option><option value="open">open</option></select>
+              </div>
+              <div class="field">
+                <label for="cmp-b-model-val">Memory B model value</label>
+                <input id="cmp-b-model-val" value="example/model/v1" required>
+              </div>
+              <div class="field">
+                <label for="cmp-b-md">Memory B markdown</label>
+                <textarea id="cmp-b-md" required></textarea>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="primary">Compare Memories</button>
+        </form>
+      </div>
+    </section>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <h3 style="margin:0;">Last Action Output</h3>
+        <span id="status-pill" class="badge">Ready</span>
+      </div>
+      <pre class="out" id="output-log">Log in to begin.</pre>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const SESSION_KEY = "libreguild_admin_key";
+  let adminKey = sessionStorage.getItem(SESSION_KEY) || "";
+  let state = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function el(tag, attrs = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else if (v !== null && v !== undefined) node.setAttribute(k, String(v));
+    }
+    for (const c of children) node.append(typeof c === "string" ? document.createTextNode(c) : c);
+    return node;
+  }
+
+  function newIdempotencyKey(prefix) {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    return `${prefix}-${hex}`;
+  }
+
+  function fmtUsd(micros) {
+    if (micros === null || micros === undefined) return "—";
+    const num = Number(micros);
+    return `${(num / 1_000_000).toFixed(6)}`;
+  }
+
+  function setOutput(label, payload, ok = true) {
+    const pill = $("status-pill");
+    pill.textContent = label;
+    pill.className = "badge " + (ok ? "ok" : "bad");
+    $("output-log").textContent = typeof payload === "string" ? payload : JSON.stringify(payload, null, 2);
+  }
+
+  function showOneTimeKey(agentName, apiKey) {
+    $("one-time-key-title").textContent = `One-time API Key for ${agentName}`;
+    $("one-time-key-val").value = apiKey;
+    $("one-time-key-box").classList.remove("hidden");
+    $("act-agent-key").value = apiKey;
+  }
+
+  async function api(method, path, { body = undefined, token = adminKey, idempPrefix = null } = {}) {
+    const headers = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    if (method === "POST") {
+      headers["Content-Type"] = "application/json";
+      headers["Idempotency-Key"] = newIdempotencyKey(idempPrefix || "ui");
+    }
+    const res = await fetch(path, {
+      method,
+      headers,
+      body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
+    });
+    const text = await res.text();
+    let data = text;
+    try { data = text ? JSON.parse(text) : {}; } catch {}
+    if (!res.ok) {
+      const msg = typeof data === "object" && data && data.detail
+        ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail))
+        : `${res.status} ${res.statusText}`;
+      const err = new Error(msg);
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  function bindUsdHint(inputId, hintId) {
+    const inp = $(inputId);
+    const hint = $(hintId);
+    const update = () => { hint.textContent = `${fmtUsd(inp.value || 0)} fake USD`; };
+    inp.addEventListener("input", update);
+    update();
+  }
+
+  function populateAgentSelect(selectId) {
+    const sel = $(selectId);
+    const prev = sel.value;
+    sel.innerHTML = "";
+    for (const a of (state?.agents || [])) {
+      sel.append(el("option", { value: a.id, text: `#${a.id} ${a.name} (${a.status}, $${fmtUsd(a.balance_micros)})` }));
+    }
+    if (prev && Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
+  }
+
+  function renderOverview() {
+    $("disclaimer-banner").textContent = state.disclaimer;
+    $("header-meta").textContent = `Supply: $${fmtUsd(state.total_fake_supply_micros)} · Agents: ${state.agent_counts.active} active / ${state.agent_counts.hibernated} hibernated · Balanced: ${state.is_balanced ? "YES" : "NO"}`;
+
+    const stats = $("overview-stats");
+    stats.innerHTML = "";
+    const cards = [
+      ["Ledger Balanced", state.is_balanced ? "TRUE" : "FALSE", state.is_balanced ? "All entries sum to 0" : "CHECK IMMEDIATELY"],
+      ["Total Fake Supply", `$${fmtUsd(state.total_fake_supply_micros)}`, `${state.total_fake_supply_micros} micros`],
+      ["Agents", `${state.agent_counts.active} / ${state.agent_counts.hibernated}`, "active / hibernated"],
+      ["Open Loans", String(state.open_loans.count), `$${fmtUsd(state.open_loans.outstanding_micros)} outstanding`],
+    ];
+    for (const [label, val, sub] of cards) {
+      stats.append(el("div", { class: "card" }, [
+        el("div", { class: "stat-label", text: label }),
+        el("div", { class: "stat-val", text: val }),
+        el("div", { class: "stat-sub", text: sub }),
+      ]));
+    }
+
+    const sysBody = $("system-accounts-body");
+    sysBody.innerHTML = "";
+    for (const s of state.system_accounts) {
+      sysBody.append(el("tr", {}, [
+        el("td", { class: "mono", text: String(s.id) }),
+        el("td", { class: "mono", text: s.name }),
+        el("td", { class: "mono", text: `$${fmtUsd(s.balance_micros)}` }),
+        el("td", { class: "mono", text: String(s.balance_micros) }),
+      ]));
+    }
+
+    $("config-summary").textContent = JSON.stringify(state.defaults, null, 2);
+  }
+
+  function renderAgents() {
+    const body = $("agents-body");
+    body.innerHTML = "";
+    if (!state.agents.length) {
+      body.append(el("tr", {}, [el("td", { colspan: "8", class: "muted", text: "No agents created yet." })]));
+      return;
+    }
+    for (const a of state.agents) {
+      const nextStatus = a.status === "active" ? "hibernated" : "active";
+      const toggleBtn = el("button", {
+        class: "small",
+        text: a.status === "active" ? "Hibernate" : "Wake",
+        onclick: async () => {
+          try {
+            const res = await api("POST", `/admin/agents/${a.id}/status`, { body: { status: nextStatus }, idempPrefix: "status" });
+            setOutput(`Agent #${a.id} -> ${nextStatus}`, res);
+            await refresh();
+          } catch (e) { setOutput("Status update failed", e.message, false); }
+        },
+      });
+      const delBtn = el("button", {
+        class: "small danger",
+        text: "Delete",
+        disabled: a.can_delete ? null : "disabled",
+        title: a.can_delete ? "Delete unused agent" : "Cannot delete agent with postings, loans, or bound identities",
+        onclick: async () => {
+          if (!confirm(`Permanently delete unused agent #${a.id} (${a.name})?`)) return;
+          try {
+            const res = await api("DELETE", `/admin/agents/${a.id}`);
+            setOutput(`Deleted agent #${a.id}`, res);
+            await refresh();
+          } catch (e) { setOutput("Delete failed", e.message, false); }
+        },
+      });
+      body.append(el("tr", {}, [
+        el("td", { class: "mono", text: String(a.id) }),
+        el("td", { text: a.name }),
+        el("td", {}, [el("span", { class: "badge", text: a.agent_class })]),
+        el("td", {}, [el("span", { class: "badge " + (a.status === "active" ? "ok" : "warn"), text: a.status })]),
+        el("td", { class: "mono", text: `$${fmtUsd(a.balance_micros)} (${a.balance_micros})` }),
+        el("td", { class: "mono", text: String(a.credit_limit_micros) }),
+        el("td", { class: "mono muted", text: `${a.posting_count}p / ${a.loan_count}l / ${a.identity_count}id` }),
+        el("td", {}, [el("div", { class: "row" }, [toggleBtn, delBtn])]),
+      ]));
+    }
+    populateAgentSelect("faucet-agent-id");
+    populateAgentSelect("loan-agent-id");
+    populateAgentSelect("xfer-to");
+  }
+
+  function renderLoans() {
+    const body = $("loans-body");
+    body.innerHTML = "";
+    if (!state.loans.length) {
+      body.append(el("tr", {}, [el("td", { colspan: "7", class: "muted", text: "No loans yet." })]));
+      return;
+    }
+    for (const ln of state.loans) {
+      body.append(el("tr", {}, [
+        el("td", { class: "mono", text: String(ln.id) }),
+        el("td", { class: "mono", text: String(ln.agent_id) }),
+        el("td", { class: "mono", text: `$${fmtUsd(ln.principal_micros)}` }),
+        el("td", { class: "mono", text: String(ln.fee_bps) }),
+        el("td", { class: "mono", text: `$${fmtUsd(ln.outstanding_micros)}` }),
+        el("td", {}, [el("span", { class: "badge " + (ln.status === "open" ? "warn" : "ok"), text: ln.status })]),
+        el("td", { class: "mono muted", text: ln.updated_at }),
+      ]));
+    }
+  }
+
+  function renderEntries() {
+    const typeFilter = $("filter-entry-type").value;
+    const accFilter = $("filter-account-id").value.trim();
+    const accId = accFilter ? Number(accFilter) : null;
+    const body = $("entries-body");
+    body.innerHTML = "";
+    const filtered = state.entries.filter((e) => {
+      if (typeFilter && e.entry_type !== typeFilter) return false;
+      if (accId && !e.postings.some((p) => p.account_id === accId)) return false;
+      return true;
+    });
+    if (!filtered.length) {
+      body.append(el("tr", {}, [el("td", { colspan: "6", class: "muted", text: "No matching journal entries." })]));
+      return;
+    }
+    for (const e of filtered) {
+      const postingsText = e.postings.map((p) => `acct#${p.account_id}: ${p.amount_micros > 0 ? "+" : ""}${p.amount_micros}`).join("\n");
+      const canReverse = e.entry_type !== "reversal" && !e.reversed_by_entry_id;
+      const actionNode = canReverse
+        ? el("button", {
+            class: "small danger",
+            text: "Reverse",
+            onclick: async () => {
+              if (!confirm(`Post a reversal entry for journal entry #${e.id} (${e.entry_type})?`)) return;
+              try {
+                const res = await api("POST", `/admin/entries/${e.id}/reverse`, { body: {}, idempPrefix: "rev" });
+                setOutput(`Reversed entry #${e.id}`, res);
+                await refresh();
+              } catch (err) { setOutput("Reversal failed", err.message, false); }
+            },
+          })
+        : el("span", { class: "muted", text: e.reversed_by_entry_id ? `rev #${e.reversed_by_entry_id}` : `reverses #${e.reverses_entry_id}` });
+      body.append(el("tr", {}, [
+        el("td", { class: "mono", text: String(e.id) }),
+        el("td", {}, [el("span", { class: "badge", text: e.entry_type })]),
+        el("td", { text: e.description }),
+        el("td", { class: "mono", style: "white-space:pre;", text: postingsText }),
+        el("td", { class: "mono muted", text: e.created_at }),
+        el("td", {}, [actionNode]),
+      ]));
+    }
+  }
+
+  async function viewIdentity(identityId) {
+    try {
+      const data = await api("GET", `/identity/agents/${identityId}`, { token: "" });
+      $("identity-detail").classList.remove("hidden");
+      $("identity-detail-title").textContent = `Identity #${data.id}${data.name ? " — " + data.name : ""} (${data.model.kind}: ${data.model.value})`;
+      const container = $("identity-detail-body");
+      container.innerHTML = "";
+      for (const br of data.branches) {
+        const headerRow = el("div", { class: "row", style: "justify-content:space-between;margin:10px 0 6px;" }, [
+          el("div", {}, [
+            el("strong", { text: `Branch #${br.id}${br.name ? " (" + br.name + ")" : ""}` }),
+            document.createTextNode(" "),
+            el("span", { class: "badge " + (br.chain_valid ? "ok" : "bad"), text: br.chain_valid ? "chain valid" : "CHAIN BROKEN" }),
+            document.createTextNode(" "),
+            el("span", { class: "mono muted", text: `parent_cp=${br.parent_checkpoint_id ?? "root"} · genesis_div=${br.divergence_from_genesis ?? "—"}` }),
+          ]),
+          br.parent_checkpoint_id !== null
+            ? el("button", {
+                class: "small danger",
+                text: "Delete Branch",
+                onclick: async () => {
+                  if (!confirm(`Delete forked branch #${br.id} and its checkpoints/commitments/challenges?`)) return;
+                  try {
+                    const res = await api("DELETE", `/admin/identity-branches/${br.id}`);
+                    setOutput(`Deleted branch #${br.id}`, res);
+                    await refresh();
+                    await viewIdentity(identityId);
+                  } catch (e) { setOutput("Branch delete failed", e.message, false); }
+                },
+              })
+            : el("span", { class: "muted", text: "root branch" }),
+        ]);
+        const tbl = el("table", {}, [
+          el("thead", {}, [el("tr", {}, [
+            el("th", { text: "CP ID" }), el("th", { text: "Seq" }), el("th", { text: "Prev" }),
+            el("th", { text: "Genesis" }), el("th", { text: "Commits" }), el("th", { text: "Merkle Root" }), el("th", { text: "Timestamp" }),
+          ])]),
+          el("tbody", {}, br.checkpoints.map((cp) => el("tr", {}, [
+            el("td", { class: "mono", text: String(cp.id) }),
+            el("td", { class: "mono", text: String(cp.sequence_number) }),
+            el("td", { class: "mono", text: cp.prev_verdict ? `${cp.prev_verdict} (${cp.prev_similarity})` : "genesis" }),
+            el("td", { class: "mono", text: `${cp.genesis_verdict} (div ${cp.genesis_divergence})` }),
+            el("td", { class: "mono", text: String(cp.commitment_count) }),
+            el("td", { class: "mono", text: cp.merkle_root.slice(0, 14) + "…" }),
+            el("td", { class: "mono muted", text: cp.timestamp }),
+          ]))),
+        ]);
+        container.append(headerRow, el("div", { class: "table-wrap" }, [tbl]));
+      }
+    } catch (e) { setOutput("Load identity failed", e.message, false); }
+  }
+
+  function renderIdentities() {
+    const body = $("identities-body");
+    body.innerHTML = "";
+    if (!state.identities.length) {
+      body.append(el("tr", {}, [el("td", { colspan: "8", class: "muted", text: "No identities registered yet." })]));
+      return;
+    }
+    for (const id of state.identities) {
+      body.append(el("tr", {}, [
+        el("td", { class: "mono", text: String(id.id) }),
+        el("td", { text: id.name || "—" }),
+        el("td", { class: "mono", text: id.account_id ? `acct#${id.account_id}` : "unbound" }),
+        el("td", { class: "mono", text: `${id.model.kind}: ${id.model.value}` }),
+        el("td", { class: "mono", text: String(id.branch_count) }),
+        el("td", { class: "mono", text: String(id.checkpoint_count) }),
+        el("td", {}, [el("span", { class: "badge " + (id.chain_valid ? "ok" : "bad"), text: id.chain_valid ? "valid" : "BROKEN" })]),
+        el("td", {}, [el("div", { class: "row" }, [
+          el("button", { class: "small", text: "Inspect", onclick: () => viewIdentity(id.id) }),
+          el("button", {
+            class: "small danger",
+            text: "Delete",
+            onclick: async () => {
+              if (!confirm(`Delete identity #${id.id} and ALL its branches, checkpoints, commitments, and challenges? Financial ledger entries are unaffected.`)) return;
+              try {
+                const res = await api("DELETE", `/admin/identities/${id.id}`);
+                $("identity-detail").classList.add("hidden");
+                setOutput(`Deleted identity #${id.id}`, res);
+                await refresh();
+              } catch (e) { setOutput("Delete identity failed", e.message, false); }
+            },
+          }),
+        ])]),
+      ]));
+    }
+  }
+
+  async function refresh() {
+    state = await api("GET", "/admin/overview");
+    renderOverview();
+    renderAgents();
+    renderLoans();
+    renderEntries();
+    renderIdentities();
+  }
+
+  function showApp() {
+    $("login-view").classList.add("hidden");
+    $("app-view").classList.remove("hidden");
+  }
+
+  function showLogin(msg = "") {
+    adminKey = "";
+    sessionStorage.removeItem(SESSION_KEY);
+    $("app-view").classList.add("hidden");
+    $("login-view").classList.remove("hidden");
+    $("login-error").textContent = msg;
+    $("admin-token-input").value = "";
+  }
+
+  $("login-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const candidate = $("admin-token-input").value.trim();
+    if (!candidate) return;
+    adminKey = candidate;
+    try {
+      await refresh();
+      sessionStorage.setItem(SESSION_KEY, adminKey);
+      $("login-error").textContent = "";
+      showApp();
+      setOutput("Logged in", { status: "ok", is_balanced: state.is_balanced });
+    } catch (e) {
+      showLogin(e.status === 401 ? "Invalid ADMIN_API_KEY." : e.message);
+    }
+  });
+
+  $("logout-btn").addEventListener("click", () => showLogin());
+  $("refresh-btn").addEventListener("click", async () => {
+    try { await refresh(); setOutput("Refreshed", { is_balanced: state.is_balanced }); }
+    catch (e) { setOutput("Refresh failed", e.message, false); }
+  });
+  $("dismiss-key-btn").addEventListener("click", () => $("one-time-key-box").classList.add("hidden"));
+  $("copy-key-btn").addEventListener("click", async () => {
+    const val = $("one-time-key-val").value;
+    try { await navigator.clipboard.writeText(val); setOutput("Copied agent API key to clipboard", "Key copied (handle securely)."); }
+    catch { $("one-time-key-val").select(); }
+  });
+  $("close-identity-detail").addEventListener("click", () => $("identity-detail").classList.add("hidden"));
+
+  for (const btn of $("tab-nav").querySelectorAll("button")) {
+    btn.addEventListener("click", () => {
+      for (const b of $("tab-nav").querySelectorAll("button")) b.classList.toggle("active", b === btn);
+      const tab = btn.dataset.tab;
+      for (const id of ["overview", "agents", "ledger", "identity"]) {
+        $(`tab-${id}`).classList.toggle("hidden", id !== tab);
+      }
+    });
+  }
+
+  $("faucet-target").addEventListener("change", () => {
+    $("faucet-agent-field").classList.toggle("hidden", $("faucet-target").value !== "agent");
+  });
+  $("filter-entry-type").addEventListener("change", renderEntries);
+  $("filter-account-id").addEventListener("input", renderEntries);
+
+  bindUsdHint("new-agent-credit", "new-agent-credit-usd");
+  bindUsdHint("faucet-amount", "faucet-amount-usd");
+  bindUsdHint("loan-amount", "loan-amount-usd");
+  bindUsdHint("xfer-amount", "xfer-amount-usd");
+  bindUsdHint("compute-amount", "compute-amount-usd");
+  bindUsdHint("repay-amount", "repay-amount-usd");
+
+  $("create-agent-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      const res = await api("POST", "/admin/agents", {
+        body: {
+          name: $("new-agent-name").value.trim(),
+          agent_class: $("new-agent-class").value,
+          credit_limit_micros: Number($("new-agent-credit").value || 0),
+        },
+        idempPrefix: "agent",
+      });
+      if (res.api_key) showOneTimeKey(res.name, res.api_key);
+      $("new-agent-name").value = "";
+      setOutput(`Created agent #${res.id}`, { ...res, api_key: res.api_key ? "(shown above once)" : undefined });
+      await refresh();
+    } catch (e) { setOutput("Create agent failed", e.message, false); }
+  });
+
+  $("faucet-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const target = $("faucet-target").value;
+    const body = { target, amount_micros: Number($("faucet-amount").value) };
+    if (target === "agent") body.agent_id = Number($("faucet-agent-id").value);
+    try {
+      const res = await api("POST", "/admin/faucet", { body, idempPrefix: "faucet" });
+      setOutput("Faucet posted", res);
+      await refresh();
+    } catch (e) { setOutput("Faucet failed", e.message, false); }
+  });
+
+  $("loan-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const body = {
+      agent_id: Number($("loan-agent-id").value),
+      amount_micros: Number($("loan-amount").value),
+    };
+    const bps = $("loan-fee-bps").value.trim();
+    if (bps !== "") body.fee_bps = Number(bps);
+    try {
+      const res = await api("POST", "/admin/loans", { body, idempPrefix: "loan" });
+      setOutput(`Loan #${res.loan.id} issued`, res);
+      await refresh();
+    } catch (e) { setOutput("Loan failed", e.message, false); }
+  });
+
+  $("agent-me-btn").addEventListener("click", async () => {
+    const token = $("act-agent-key").value.trim();
+    if (!token) return setOutput("Missing agent key", "Paste an agent API key first.", false);
+    try {
+      const res = await api("GET", "/agents/me", { token });
+      setOutput(`Agent #${res.id} (/agents/me)`, res);
+    } catch (e) { setOutput("/agents/me failed", e.message, false); }
+  });
+
+  $("transfer-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const token = $("act-agent-key").value.trim();
+    if (!token) return setOutput("Missing agent key", "Paste an agent API key first.", false);
+    try {
+      const res = await api("POST", "/transactions/transfer", {
+        token,
+        body: { to_agent_id: Number($("xfer-to").value), amount_micros: Number($("xfer-amount").value) },
+        idempPrefix: "xfer",
+      });
+      setOutput("Transfer posted", res);
+      await refresh();
+    } catch (e) { setOutput("Transfer failed", e.message, false); }
+  });
+
+  $("compute-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const token = $("act-agent-key").value.trim();
+    if (!token) return setOutput("Missing agent key", "Paste an agent API key first.", false);
+    try {
+      const res = await api("POST", "/transactions/compute", {
+        token,
+        body: { amount_micros: Number($("compute-amount").value) },
+        idempPrefix: "comp",
+      });
+      setOutput("Compute charge posted", res);
+      await refresh();
+    } catch (e) { setOutput("Compute charge failed", e.message, false); }
+  });
+
+  $("repay-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const token = $("act-agent-key").value.trim();
+    if (!token) return setOutput("Missing agent key", "Paste an agent API key first.", false);
+    try {
+      const res = await api("POST", "/transactions/repay", {
+        token,
+        body: { loan_id: Number($("repay-loan-id").value), amount_micros: Number($("repay-amount").value) },
+        idempPrefix: "repay",
+      });
+      setOutput("Loan repayment posted", res);
+      await refresh();
+    } catch (e) { setOutput("Repayment failed", e.message, false); }
+  });
+
+  $("cp-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const body = {
+      markdown: $("cp-markdown").value,
+      model: { kind: $("cp-model-kind").value, value: $("cp-model-value").value.trim() },
+    };
+    const name = $("cp-name").value.trim();
+    if (name) body.name = name;
+    const iid = $("cp-identity-id").value.trim();
+    const bid = $("cp-branch-id").value.trim();
+    if (iid) body.identity_id = Number(iid);
+    if (bid) body.branch_id = Number(bid);
+    const commits = $("cp-commitments").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (commits.length) body.private_commitments = commits;
+    const token = $("cp-agent-key").value.trim();
+    try {
+      const res = await api("POST", "/identity/checkpoint", { body, token, idempPrefix: "cp" });
+      setOutput(`Checkpoint #${res.checkpoint_id} recorded`, res);
+      await refresh();
+    } catch (e) { setOutput("Checkpoint failed", e.message, false); }
+  });
+
+  $("fork-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const body = { parent_checkpoint_id: Number($("fork-parent-cp").value) };
+    const name = $("fork-name").value.trim();
+    if (name) body.name = name;
+    try {
+      const res = await api("POST", "/identity/fork", { body, token: $("fork-agent-key").value.trim(), idempPrefix: "fork" });
+      setOutput(`Fork branch #${res.branch_id} created`, res);
+      await refresh();
+    } catch (e) { setOutput("Fork failed", e.message, false); }
+  });
+
+  $("challenge-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const body = { checkpoint_id: Number($("ch-cp-id").value) };
+    const sz = $("ch-size").value.trim();
+    if (sz) body.challenge_size = Number(sz);
+    try {
+      const res = await api("POST", "/identity/challenge", { body, token: "", idempPrefix: "chal" });
+      setOutput(`Challenge #${res.challenge_id} issued`, res);
+    } catch (e) { setOutput("Challenge failed", e.message, false); }
+  });
+
+  $("verify-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      const reveals = JSON.parse($("ver-reveals").value);
+      const res = await api("POST", "/identity/challenge/verify", {
+        body: { challenge_id: Number($("ver-ch-id").value), reveals },
+        token: "",
+        idempPrefix: "ver",
+      });
+      setOutput(`Challenge #${res.challenge_id}: ${res.status}`, res, res.verified);
+    } catch (e) { setOutput("Verify failed", e.message, false); }
+  });
+
+  $("compare-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      const res = await api("POST", "/identity/compare", {
+        body: {
+          memory_a: { markdown: $("cmp-a-md").value, model: { kind: $("cmp-a-model-kind").value, value: $("cmp-a-model-val").value.trim() } },
+          memory_b: { markdown: $("cmp-b-md").value, model: { kind: $("cmp-b-model-kind").value, value: $("cmp-b-model-val").value.trim() } },
+        },
+        token: "",
+        idempPrefix: "cmp",
+      });
+      setOutput(`Compare verdict: ${res.verdict} (score ${res.score})`, res);
+    } catch (e) { setOutput("Compare failed", e.message, false); }
+  });
+
+  if (adminKey) {
+    refresh().then(showApp).catch(() => showLogin("Session expired or ADMIN_API_KEY changed."));
+  }
+})();
+</script>
+</body>
+</html>
