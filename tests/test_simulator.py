@@ -1,10 +1,11 @@
 import io
 import json
+from email.message import Message
 
 import pytest
+from conftest import headers
 
 from app import ledger, simulator
-from conftest import headers
 
 
 def test_simulator_page_served_with_security_headers(sandbox):
@@ -269,7 +270,7 @@ def test_langsmith_errors_never_abort_simulation(sandbox, monkeypatch):
 
     def broken_urlopen(req, timeout=5):
         raise simulator.urllib.error.HTTPError(
-            req.full_url, 401, "Unauthorized", {}, io.BytesIO(b'{"detail":"Invalid token"}')
+            req.full_url, 401, "Unauthorized", Message(), io.BytesIO(b'{"detail":"Invalid token"}')
         )
 
     monkeypatch.setattr("app.langsmith.urllib.request.urlopen", broken_urlopen)
