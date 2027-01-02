@@ -98,7 +98,9 @@ class LangSmithTracer:
         part = _order_part(now, run_id)
         trace_id = parent["trace_id"] if parent else run_id
         dotted_order = f"{parent['dotted_order']}.{part}" if parent else part
-        handle = {"id": run_id, "trace_id": trace_id, "dotted_order": dotted_order}
+        handle: dict[str, str] = {"id": run_id, "trace_id": trace_id, "dotted_order": dotted_order}
+        if parent:
+            handle["parent_run_id"] = parent["id"]
         if not self.enabled:
             return handle
         payload: dict[str, Any] = {
@@ -132,6 +134,8 @@ class LangSmithTracer:
             "trace_id": handle["trace_id"],
             "dotted_order": handle["dotted_order"],
         }
+        if "parent_run_id" in handle:
+            payload["parent_run_id"] = handle["parent_run_id"]
         if outputs is not None:
             payload["outputs"] = outputs
         if error:
