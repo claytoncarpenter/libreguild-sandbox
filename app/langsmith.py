@@ -95,10 +95,16 @@ class LangSmithTracer:
     ) -> dict[str, str]:
         run_id = str(uuid.uuid4())
         now = _utc_now()
+        start_time = _iso(now)
         part = _order_part(now, run_id)
         trace_id = parent["trace_id"] if parent else run_id
         dotted_order = f"{parent['dotted_order']}.{part}" if parent else part
-        handle: dict[str, str] = {"id": run_id, "trace_id": trace_id, "dotted_order": dotted_order}
+        handle: dict[str, str] = {
+            "id": run_id,
+            "trace_id": trace_id,
+            "dotted_order": dotted_order,
+            "start_time": start_time,
+        }
         if parent:
             handle["parent_run_id"] = parent["id"]
         if not self.enabled:
@@ -108,7 +114,7 @@ class LangSmithTracer:
             "name": name,
             "run_type": run_type,
             "inputs": inputs,
-            "start_time": _iso(now),
+            "start_time": start_time,
             "session_name": self.project,
             "trace_id": trace_id,
             "dotted_order": dotted_order,
@@ -130,6 +136,7 @@ class LangSmithTracer:
         if not self.enabled:
             return
         payload: dict[str, Any] = {
+            "start_time": handle["start_time"],
             "end_time": _iso(_utc_now()),
             "trace_id": handle["trace_id"],
             "dotted_order": handle["dotted_order"],

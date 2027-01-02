@@ -255,6 +255,10 @@ def test_langsmith_traces_per_agent_hierarchy_and_secret_safety(sandbox, monkeyp
     assert all(t["parent_run_id"] in agent_ids and t["trace_id"] == trace_id for t in tool_runs)
     assert all(a["dotted_order"].startswith(root["dotted_order"] + ".") for a in agent_runs)
     assert all("trace_id" in p and "dotted_order" in p for p in patches)
+    start_by_id = {c["id"]: c["start_time"] for c in creates}
+    patch_by_order = {p["dotted_order"]: p for p in patches}
+    for c in creates:
+        assert patch_by_order[c["dotted_order"]]["start_time"] == start_by_id[c["id"]]
     child_patches = [p for p in patches if "." in p["dotted_order"]]
     assert child_patches and all("parent_run_id" in p for p in child_patches)
     assert {a["trace_run_id"] for a in data["agents"]} == agent_ids
